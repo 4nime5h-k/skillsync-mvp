@@ -1,140 +1,90 @@
-# SkillSync
+# SkillSync — Curated Learning Paths & Project-Verified Hiring Platform
 
-> **A human-curated learning path and verification platform for CS students and builders.**  
-> Beginners don't lack free resources—they lack direction and miss what they don't know exists.
+A full-stack Next.js + Supabase platform that bridges the gap between **self-taught CS learning** and **recruiter-trusted proof of skill**.
 
-SkillSync assesses what a learner already knows, surfaces unknown skill gaps (e.g., knowing HTML/CSS/JS without knowing Figma, UI/UX, or AWS), guides them through expert-curated flows built from free external resources, and validates their end projects through human Expert Validators—creating proof recruiters can actually evaluate.
+Instead of passive video playlists or auto-graded MCQ certificates, SkillSync diagnoses what a learner is missing (e.g., knowing HTML/CSS/JS without knowing Figma, UI/UX, or AWS), places them at their real level, guides them through expert-curated flows built from free resources, and verifies their projects through human Expert Validators—feeding directly into a recruiter hiring pipeline.
 
 ---
 
-## Core Architecture
+## Try the Demo (4 Connected Portals)
 
-SkillSync is built as a unified Next.js App Router application backed by Supabase (PostgreSQL, Auth, and Row-Level Security):
+Sign in at `/login` using any of the pre-seeded role accounts (**Password for all:** `SkillSync123!`):
 
-| Surface | Route | Purpose |
-| :--- | :--- | :--- |
-| **Public Site** | `/`, `/resources`, `/docs` | Product overview, curated roadmaps, documentation/FAQ |
-| **Public Showcase** | `/u/[username]` | Shareable candidate portfolio with verified badges, GitHub repos, and written project defenses |
-| **Auth** | `/login`, `/signup` | Role-based sign-in and sign-up (`candidate`, `expert`, `recruiter`) with automatic portal routing |
-| **Candidate Portal** | `/candidate/*` | 25-question onboarding screening, per-flow placement, up to 3 active flows, mini-tasks, activity heatmap, project defense, jobs, credentials |
-| **Expert Validator Portal** | `/expert/*` | Project review queue (with candidate screening answers & comment thread), badge issuance, flow builder |
-| **Recruiter Portal** | `/recruiter/*` | Company profile, job posting with domain skill tags, Kanban/stage application pipeline with skill-match ratios |
-| **Admin Console** | `/admin/*` | 4-tab operations dashboard: overview metrics, Expert/Recruiter approval queue, flow/domain management, user management |
+| Role | Email | Portal | What You Can Test |
+| :--- | :--- | :--- | :--- |
+| **Candidate** | `candidate@skillsync.test` | `/candidate` | 25-question diagnostic screening, flow enrollment (3-slot limit + auto-skip), mini-tasks, GitHub activity heatmap, project defense submission, job applications, public `/u/ankit` showcase |
+| **Expert Validator** | `expert@skillsync.test` | `/expert` | Review queue with candidate screening answers & comment threads, one-click badge issuance (`Approve` / `Request Changes` / `Reject`), structured flow builder |
+| **Recruiter** | `recruiter@skillsync.test` | `/recruiter` | Post roles with domain skill tags, Kanban/stage hiring pipeline (`Applied → Hired`) with verified skill-match ratios, private notes, and candidate proof links |
+| **Admin** | `admin@skillsync.test` | `/admin` | 4-tab operations console: platform metrics, Expert/Recruiter approval queue, flow & domain moderation, user role/status management |
+
+---
+
+## Engineering & Product Highlights
+
+- **4-Role RBAC with PostgreSQL Row-Level Security (RLS):**
+  - Every table enforces database-level access policies in [`supabase/schema.sql`](supabase/schema.sql) using a `SECURITY DEFINER` helper (`public.current_user_role()`) to prevent recursive policy checks.
+  - Public `/signup` restricts self-registration to `candidate`, `expert`, and `recruiter` (`admin` cannot be self-assigned). Newly registered Experts and Recruiters start in `pending` state until approved by an Admin.
+- **Diagnostic Placement & Adaptive Flow Skipping:**
+  - Candidates complete a 25-question onboarding screening (20 auto-scored MCQs + 5 written responses saved for Expert review) plus per-flow placement checks that automatically mark earlier steps below their placed level as `skipped` while keeping them accessible for review.
+- **Human-Verified Credentials & Public Proof (`/u/[username]`):**
+  - Candidates submit a GitHub repo, optional live demo, and written architecture explanation. Expert Validators review submissions with inline comment threads; approval issues a verified credential and updates the candidate's shareable public profile.
+- **Full Recruiter Pipeline with Skill-Match Ratios:**
+  - Recruiters see each applicant's verified badge ratio against required job skills (e.g., `2/3 verified skills`), inspect approved project defenses, and trigger in-app notifications when advancing candidates across hiring stages.
+- **SSR Auth & Minimalist Design System:**
+  - Built with Next.js 16 App Router, TypeScript, Tailwind CSS v4, and `@supabase/ssr` with session refresh in [`src/proxy.ts`](src/proxy.ts) and a dark-mode-first UI with light/dark theme persistence.
 
 ---
 
 ## Tech Stack
 
-- **Framework:** Next.js 16 (App Router, TypeScript)
-- **Styling:** Tailwind CSS v4, Geist & Geist Mono typography, dark-mode first with light/dark theme toggle
-- **Icons:** Lucide React
-- **Backend & Auth:** Supabase (`@supabase/supabase-js`, `@supabase/ssr`), PostgreSQL with triggers and Row-Level Security (RLS)
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Lucide Icons
+- **Backend & Database:** Supabase (PostgreSQL, Auth, Row-Level Security, Database Triggers)
+- **Deployment:** Vercel
 
 ---
 
-## Project Structure
+## Database Schema Overview
 
-```text
-├── scripts/
-│   └── seed-users.mjs         # Optional script to create the 4 test accounts & sample jobs
-├── supabase/
-│   ├── schema.sql             # 15 normalized tables, auth/timestamp triggers, RLS policies & grants
-│   └── seed.sql               # 4 starter domains, 4 flows, steps, end projects, 45 screening questions
-├── src/
-│   ├── app/
-│   │   ├── page.tsx           # Public homepage (11 sections)
-│   │   ├── resources/         # Curated roadmaps
-│   │   ├── docs/              # Documentation & FAQ
-│   │   ├── u/[username]/      # Public shareable candidate showcase
-│   │   ├── login/ & signup/   # Supabase Auth pages
-│   │   ├── candidate/         # Candidate portal routes
-│   │   ├── expert/            # Expert Validator portal routes
-│   │   ├── recruiter/         # Recruiter portal routes
-│   │   └── admin/             # Admin console routes
-│   ├── components/            # Navbar, Footer, PortalShell, ActivityHeatmap, ThemeToggle
-│   ├── lib/                   # Supabase client/server helpers, auth guard, TypeScript types
-│   └── proxy.ts               # Next.js 16 session refresh & portal route protection
-├── .env.local.example         # Environment variable template
-└── package.json
-```
+Defined in [`supabase/schema.sql`](supabase/schema.sql) (15 normalized tables):
+- **Identity & Access:** `profiles` (synced via `on_auth_user_created` trigger)
+- **Curriculum:** `domains`, `flows`, `flow_steps`, `flow_end_projects`
+- **Screening & Progress:** `screening_questions`, `screening_attempts`, `enrollments`, `step_progress`
+- **Verification:** `project_submissions`, `submission_comments`, `credentials`
+- **Hiring & Alerts:** `jobs`, `applications`, `notifications`
 
 ---
 
-## Local Development Setup
+## Local Setup
 
-### 1. Install Dependencies
-```bash
-npm install
-```
+1. **Clone & install dependencies**
+   ```bash
+   git clone https://github.com/4nime5h-k/skillsync-mvp.git
+   cd skillsync-mvp
+   npm install
+   ```
 
-### 2. Configure Environment Variables
-Copy `.env.local.example` to `.env.local` and fill in your Supabase project credentials:
-```bash
-cp .env.local.example .env.local
-```
+2. **Configure environment variables**
+   ```bash
+   cp .env.local.example .env.local
+   ```
+   Fill in `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (plus `SUPABASE_SERVICE_ROLE_KEY` if running the seed script).
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-publishable-or-anon-key
-# Optional: only required if running `node scripts/seed-users.mjs`
-SUPABASE_SERVICE_ROLE_KEY=your-secret-or-service-role-key
-```
+3. **Run SQL migrations & starter seed**
+   In Supabase Dashboard → **SQL Editor**, run in order:
+   1. [`supabase/schema.sql`](supabase/schema.sql)
+   2. [`supabase/seed.sql`](supabase/seed.sql)
 
-### 3. Initialize Supabase Database
-In your Supabase Dashboard → **SQL Editor**, run the following files in order:
-1. [`supabase/schema.sql`](supabase/schema.sql) — creates all tables, triggers, RLS policies, and schema grants.
-2. [`supabase/seed.sql`](supabase/seed.sql) — seeds starter domains, flows, steps, end projects, and screening questions.
+4. **Disable email confirmation for local testing**
+   In Supabase Dashboard → **Authentication → Providers → Email**, turn **Confirm email** OFF.
 
-### 4. Disable Email Confirmation (for Local Testing)
-In Supabase Dashboard → **Authentication → Providers → Email**, toggle **Confirm email** to **OFF** so newly created accounts can sign in immediately on `localhost`.
+5. **Seed the 4 test accounts & sample data**
+   ```bash
+   node scripts/seed-users.mjs
+   ```
 
-### 5. Seed the 4 Test Accounts
-- **Option A — Automated script (recommended):**  
-  Ensure `SUPABASE_SERVICE_ROLE_KEY` is set in `.env.local`, then run:
-  ```bash
-  node scripts/seed-users.mjs
-  ```
-- **Option B — Manual via `/signup` + SQL:**  
-  Sign up at `/signup` for the 4 emails below, then run in Supabase **SQL Editor**:
-  ```sql
-  update public.profiles set role = 'admin', approval_status = 'approved' where email = 'admin@skillsync.test';
-  update public.profiles set approval_status = 'approved' where email in ('expert@skillsync.test', 'recruiter@skillsync.test');
-  ```
-
-### 6. Start the Development Server
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000).
-
----
-
-## Test Accounts
-
-| Role | Email | Password | Portal |
-| :--- | :--- | :--- | :--- |
-| **Candidate** | `candidate@skillsync.test` | `SkillSync123!` | `/candidate` |
-| **Expert Validator** | `expert@skillsync.test` | `SkillSync123!` | `/expert` |
-| **Recruiter** | `recruiter@skillsync.test` | `SkillSync123!` | `/recruiter` |
-| **Admin** | `admin@skillsync.test` | `SkillSync123!` | `/admin` |
-
-> **Security Note:** Public `/signup` restricts roles to `candidate`, `expert`, and `recruiter`. Newly registered Experts and Recruiters start with `approval_status = 'pending'` until approved by an Admin.
-
----
-
-## Deployment (Vercel)
-
-1. Push this repository to GitHub.
-2. Import the repository in [Vercel](https://vercel.com/new).
-3. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` under **Project Settings → Environment Variables**.
-4. Deploy.
-5. In Supabase Dashboard → **Authentication → URL Configuration**, set **Site URL** to your Vercel production URL and add `https://<your-vercel-domain>/**` to **Redirect URLs**.
-
----
-
-## Build & Verification
-
-```bash
-npx tsc --noEmit
-npm run build
-```
+6. **Run & verify**
+   ```bash
+   npm run dev          # http://localhost:3000
+   npx tsc --noEmit     # TypeScript check
+   npm run build        # Production build check
+   ```
