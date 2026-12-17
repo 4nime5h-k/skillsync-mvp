@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SkillSync MVP
 
-## Getting Started
+A clean, minimalist, human-curated learning path platform for undergraduate/postgraduate CS students and tech enthusiasts. Built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Lucide icons**, and **Supabase**.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## 1. Local Setup
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. **Install dependencies**
+   ```bash
+   npm install
+   ```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+2. **Create `.env.local`**
+   Copy `.env.local.example` to `.env.local` and paste your Supabase project keys:
+   ```bash
+   cp .env.local.example .env.local
+   ```
+   Required keys:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` *(optional — only needed for `node scripts/seed-users.mjs`)*
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+3. **Run the SQL files in Supabase**
+   Open your Supabase Dashboard → **SQL Editor** and run in order:
+   1. `supabase/schema.sql` (tables, triggers, RLS policies)
+   2. `supabase/seed.sql` (4 starter domains, 4 starter flows with steps & end projects, 25 onboarding screening questions, and per-flow screening questions)
 
-## Learn More
+4. **Turn off Email Confirmation for MVP testing**
+   In Supabase Dashboard → **Authentication → Providers → Email**:
+   - Toggle **Confirm email** to **OFF** so newly signed-up accounts can log in immediately on `localhost`.
 
-To learn more about Next.js, take a look at the following resources:
+5. **Create the 4 Test Accounts**
+   - **Option A (1-command script, recommended):**
+     Ensure `SUPABASE_SERVICE_ROLE_KEY` is in `.env.local`, then run:
+     ```bash
+     node scripts/seed-users.mjs
+     ```
+     This creates all 4 test accounts, approves the Expert & Recruiter, sets Admin role, seeds 2 sample jobs, and adds starter progress for the Candidate.
+   - **Option B (Manual via `/signup` + SQL):**
+     Sign up on `/signup` for `candidate@skillsync.test`, `expert@skillsync.test`, `recruiter@skillsync.test`, and `admin@skillsync.test`, then run this in Supabase SQL Editor to promote Admin and approve Expert/Recruiter:
+     ```sql
+     update public.profiles set role = 'admin', approval_status = 'approved' where email = 'admin@skillsync.test';
+     update public.profiles set approval_status = 'approved' where email in ('expert@skillsync.test', 'recruiter@skillsync.test');
+     ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+6. **Start the dev server**
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## 2. Test Accounts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Role | Email | Password | Portal |
+| :--- | :--- | :--- | :--- |
+| Candidate | `candidate@skillsync.test` | `SkillSync123!` | `/candidate` |
+| Expert Validator | `expert@skillsync.test` | `SkillSync123!` | `/expert` |
+| Recruiter | `recruiter@skillsync.test` | `SkillSync123!` | `/recruiter` |
+| Admin | `admin@skillsync.test` | `SkillSync123!` | `/admin` |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## 3. Deploy to Vercel
+
+1. Push this repository to GitHub.
+2. Import the repository in [Vercel](https://vercel.com).
+3. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Vercel → **Project Settings → Environment Variables**.
+4. Deploy. In Supabase → **Authentication → URL Configuration**, add your production Vercel URL to **Site URL** and **Redirect URLs**.
