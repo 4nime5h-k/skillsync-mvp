@@ -1,15 +1,35 @@
--- SkillSync v1 — Seed Data (4 Flows, Steps, 80% Gate MCQs, 25 Screening Qs, 4 Matching Jobs)
--- Run AFTER supabase/schema.sql in Supabase SQL Editor.
+-- SkillSync v1 — Non-Destructive Upgrade & Seed Data
+-- Safe to run on an existing v1 database OR a fresh schema.sql database.
 
 -- ============================================================================
--- 1. 4 CONNECTED FLOWS
+-- 0. NON-DESTRUCTIVE COLUMN UPGRADES
 -- ============================================================================
-insert into public.flows (id, title, slug, badge_name, description, submission_link_type, required_tags, pass_threshold, status) values
+alter table public.flows add column if not exists track text not null default 'Web Development';
+alter table public.flows add column if not exists sub_skill text not null default 'General';
+alter table public.flows add column if not exists prerequisite_flow_ids uuid[] not null default '{}';
+
+alter table public.screening_questions add column if not exists track text not null default 'Web Development';
+alter table public.screening_questions add column if not exists sub_skill text not null default 'General';
+alter table public.screening_questions add column if not exists tier text not null default 'core';
+
+alter table public.screening_attempts add column if not exists track text not null default 'Web Development';
+alter table public.screening_attempts add column if not exists limit_score_pct integer not null default 0;
+alter table public.screening_attempts add column if not exists sub_skill_scores jsonb not null default '{}'::jsonb;
+alter table public.screening_attempts add column if not exists roadmap_json jsonb not null default '[]'::jsonb;
+
+-- ============================================================================
+-- 1. ALL PLAYABLE FLOWS ACROSS TRACKS (ZERO DEAD RECOMMENDATIONS)
+-- ============================================================================
+insert into public.flows (id, title, slug, badge_name, track, sub_skill, prerequisite_flow_ids, description, submission_link_type, required_tags, pass_threshold, status) values
+  -- Preserved Core Flows (4)
   (
     '20000000-0000-0000-0000-000000000001',
     'UI/UX & Figma',
     'ui-ux-figma',
     'UI/UX Verified',
+    'UI/UX & Design',
+    'UI/UX & Figma',
+    '{}'::uuid[],
     'Master visual hierarchy, auto-layout frames, wireframing, and design systems using free industry guides and Figma.',
     'figma',
     array['Figma', 'Auto-Layout', 'Wireframing', 'Design System'],
@@ -21,6 +41,9 @@ insert into public.flows (id, title, slug, badge_name, description, submission_l
     'Web Basics',
     'web-basics',
     'Web Basics Verified',
+    'Web Development',
+    'Responsive UI',
+    '{}'::uuid[],
     'Build rock-solid semantic HTML, responsive CSS layouts, and modern JavaScript fundamentals.',
     'github',
     array['HTML/CSS', 'JavaScript', 'Responsive UI'],
@@ -32,6 +55,9 @@ insert into public.flows (id, title, slug, badge_name, description, submission_l
     'Cloud & Migration',
     'cloud-migration',
     'Cloud Ready',
+    'Cloud & DevOps',
+    'Cloud & AWS',
+    array['20000000-0000-0000-0000-000000000007'::uuid, '20000000-0000-0000-0000-000000000008'::uuid],
     'Learn AWS S3, Azure migration patterns, and containerized deployments beyond localhost.',
     'url',
     array['AWS S3', 'Azure', 'Migration', 'Docker'],
@@ -43,152 +69,240 @@ insert into public.flows (id, title, slug, badge_name, description, submission_l
     'Backend & APIs',
     'backend-apis',
     'API Builder',
+    'Backend & Databases',
+    'Backend & APIs',
+    array['20000000-0000-0000-0000-000000000007'::uuid],
     'Design REST APIs, relational PostgreSQL schemas, and secure authentication workflows.',
     'github',
     array['REST API', 'PostgreSQL', 'Auth'],
     80,
     'published'
+  ),
+
+  -- Standalone Granular Web Development Flows (4)
+  (
+    '20000000-0000-0000-0000-000000000005',
+    'HTML Foundations',
+    'html-foundations',
+    'HTML Verified',
+    'Web Development',
+    'HTML',
+    '{}'::uuid[],
+    'Master semantic landmarks, accessible forms, ARIA attributes, and clean document structure.',
+    'github',
+    array['HTML/CSS', 'Responsive UI'],
+    80,
+    'published'
+  ),
+  (
+    '20000000-0000-0000-0000-000000000006',
+    'CSS & Responsive Layouts',
+    'css-responsive-layouts',
+    'CSS & Layout Verified',
+    'Web Development',
+    'CSS',
+    array['20000000-0000-0000-0000-000000000005'::uuid],
+    'Master box-sizing, Flexbox, CSS Grid, media queries, and mobile-first spacing systems.',
+    'github',
+    array['HTML/CSS', 'Responsive UI', 'Tailwind CSS'],
+    80,
+    'published'
+  ),
+  (
+    '20000000-0000-0000-0000-000000000007',
+    'JavaScript Core & DOM',
+    'javascript-core-dom',
+    'JavaScript Verified',
+    'Web Development',
+    'JavaScript',
+    array['20000000-0000-0000-0000-000000000005'::uuid, '20000000-0000-0000-0000-000000000006'::uuid],
+    'Understand closures, async/await, fetch error handling, event delegation, and DOM manipulation.',
+    'github',
+    array['JavaScript', 'TypeScript'],
+    80,
+    'published'
+  ),
+  (
+    '20000000-0000-0000-0000-000000000008',
+    'Git & Developer Workflow',
+    'git-developer-workflow',
+    'Git Workflow Verified',
+    'Web Development',
+    'Git & Tooling',
+    '{}'::uuid[],
+    'Learn branching, pull requests, resolving merge conflicts, and keeping secrets out of Git.',
+    'github',
+    array['Git', 'CI/CD'],
+    80,
+    'published'
+  ),
+
+  -- Starter Flows for Remaining Tracks (3)
+  (
+    '20000000-0000-0000-0000-000000000009',
+    'Cybersecurity Essentials',
+    'cybersecurity-essentials',
+    'Security Ready',
+    'Cybersecurity',
+    'Security Basics',
+    array['20000000-0000-0000-0000-000000000002'::uuid],
+    'Learn OWASP Top 10, authentication vs authorization, XSS/SQLi prevention, and HTTPS basics.',
+    'url',
+    array['Auth', 'REST API'],
+    80,
+    'published'
+  ),
+  (
+    '20000000-0000-0000-0000-000000000010',
+    'AI & ML Foundations',
+    'ai-ml-foundations',
+    'ML Builder',
+    'AI & ML',
+    'ML & Python',
+    '{}'::uuid[],
+    'Build clean data pipelines, avoid train/test leakage, and evaluate classification metrics.',
+    'github',
+    array['Testing', 'PostgreSQL'],
+    80,
+    'published'
+  ),
+  (
+    '20000000-0000-0000-0000-000000000011',
+    'Software Engineering & Testing',
+    'software-engineering-testing',
+    'Software Dev Ready',
+    'Software Dev',
+    'Architecture & Testing',
+    array['20000000-0000-0000-0000-000000000007'::uuid, '20000000-0000-0000-0000-000000000008'::uuid],
+    'Write unit/integration tests, structure clean TypeScript modules, and debug production issues.',
+    'github',
+    array['TypeScript', 'Testing', 'Git'],
+    80,
+    'published'
   )
-on conflict (id) do nothing;
+on conflict (id) do update set
+  track = excluded.track,
+  sub_skill = excluded.sub_skill,
+  prerequisite_flow_ids = excluded.prerequisite_flow_ids,
+  description = excluded.description,
+  required_tags = excluded.required_tags;
 
 -- ============================================================================
--- 2. FLOW STEPS
+-- 2. FLOW STEPS FOR ALL 11 FLOWS
 -- ============================================================================
 insert into public.flow_steps (id, flow_id, step_order, level, title, resource_url, resource_label, description) values
-  -- UI/UX & Figma
+  -- Existing 4 flows
   ('30000000-0000-0000-0000-000000000101', '20000000-0000-0000-0000-000000000001', 1, 'beginner', 'UI/UX Foundations & Spacing Grids', 'https://learnuiux.in', 'learnuiux.in', 'Understand 4pt/8pt spacing, contrast, and clean visual hierarchy.'),
   ('30000000-0000-0000-0000-000000000102', '20000000-0000-0000-0000-000000000001', 2, 'beginner', 'Figma Frames, Auto-Layout & Shortcuts', 'https://help.figma.com/hc/en-us/articles/360040451373-Explore-auto-layout-properties', 'Figma Official Help', 'Build responsive frames with Hug/Fill sizing and keyboard shortcuts.'),
   ('30000000-0000-0000-0000-000000000103', '20000000-0000-0000-0000-000000000001', 3, 'intermediate', 'Laws of UX & Cognitive Load', 'https://lawsofux.com', 'lawsofux.com', 'Apply Hick''s Law, Jakob''s Law, and visual grouping to real interfaces.'),
   ('30000000-0000-0000-0000-000000000104', '20000000-0000-0000-0000-000000000001', 4, 'advanced', 'Daily UI Practice & Design Systems', 'https://www.figma.com/resource-library/design-systems/', 'Figma Design Systems', 'Create reusable component variants and export crisp SVG/PNG assets.'),
 
-  -- Web Basics
   ('30000000-0000-0000-0000-000000000201', '20000000-0000-0000-0000-000000000002', 1, 'beginner', 'Semantic HTML & Accessibility', 'https://developer.mozilla.org/en-US/docs/Learn/Accessibility/HTML', 'MDN Web Docs', 'Use landmarks, accessible labels, and clean document structure.'),
   ('30000000-0000-0000-0000-000000000202', '20000000-0000-0000-0000-000000000002', 2, 'intermediate', 'Responsive CSS Grid & Flexbox', 'https://www.freecodecamp.org/learn/2022/responsive-web-design/', 'freeCodeCamp', 'Build mobile-first responsive layouts without CSS hacks.'),
   ('30000000-0000-0000-0000-000000000203', '20000000-0000-0000-0000-000000000002', 3, 'advanced', 'Modern JavaScript & Async Fetch', 'https://javascript.info/', 'javascript.info', 'Master DOM events, promises, async/await, and error handling.'),
 
-  -- Cloud & Migration
   ('30000000-0000-0000-0000-000000000301', '20000000-0000-0000-0000-000000000003', 1, 'beginner', 'AWS S3 & Cloud Fundamentals', 'https://skillbuilder.aws/', 'AWS Skill Builder', 'Understand object storage, IAM least privilege, and static hosting.'),
   ('30000000-0000-0000-0000-000000000302', '20000000-0000-0000-0000-000000000003', 2, 'intermediate', 'AWS to Azure Migration Concepts', 'https://learn.microsoft.com/en-us/azure/architecture/aws-professional/', 'Microsoft Learn', 'Map AWS services to Azure equivalents and plan zero-downtime migrations.'),
   ('30000000-0000-0000-0000-000000000303', '20000000-0000-0000-0000-000000000003', 3, 'advanced', 'Containerizing Apps with Docker', 'https://docs.docker.com/get-started/', 'Docker Official Docs', 'Write clean Dockerfiles and run reproducible multi-container apps.'),
 
-  -- Backend & APIs
   ('30000000-0000-0000-0000-000000000401', '20000000-0000-0000-0000-000000000004', 1, 'beginner', 'HTTP Methods, Status Codes & REST', 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview', 'MDN HTTP Guide', 'Design predictable REST endpoints with proper status codes.'),
   ('30000000-0000-0000-0000-000000000402', '20000000-0000-0000-0000-000000000004', 2, 'intermediate', 'PostgreSQL Relations & Indexing', 'https://www.postgresql.org/docs/current/tutorial.html', 'PostgreSQL Tutorial', 'Model normalized schemas, foreign keys, and fast queries.'),
-  ('30000000-0000-0000-0000-000000000403', '20000000-0000-0000-0000-000000000004', 3, 'advanced', 'Supabase Auth, RLS & API Testing', 'https://supabase.com/docs/guides/getting-started', 'Supabase & Postman', 'Enforce Row-Level Security and verify endpoints with Postman.')
+  ('30000000-0000-0000-0000-000000000403', '20000000-0000-0000-0000-000000000004', 3, 'advanced', 'Supabase Auth, RLS & API Testing', 'https://supabase.com/docs/guides/getting-started', 'Supabase & Postman', 'Enforce Row-Level Security and verify endpoints with Postman.'),
+
+  -- Granular Web Dev Flows (5-8)
+  ('30000000-0000-0000-0000-000000000501', '20000000-0000-0000-0000-000000000005', 1, 'beginner', 'Document Structure & Semantic Landmarks', 'https://developer.mozilla.org/en-US/docs/Learn/HTML/Introduction_to_HTML/Document_and_website_structure', 'MDN HTML Guide', 'Replace div soup with header, nav, main, article, and footer.'),
+  ('30000000-0000-0000-0000-000000000502', '20000000-0000-0000-0000-000000000005', 2, 'intermediate', 'Accessible Forms & ARIA Labels', 'https://web.dev/learn/accessibility/forms', 'web.dev Accessibility', 'Connect labels, fieldsets, and aria-label for keyboard/screen-reader users.'),
+
+  ('30000000-0000-0000-0000-000000000601', '20000000-0000-0000-0000-000000000006', 1, 'beginner', 'Box Model & Border-Box Sizing', 'https://web.dev/learn/css/box-model', 'web.dev CSS', 'Control padding, borders, and margins predictably with border-box.'),
+  ('30000000-0000-0000-0000-000000000602', '20000000-0000-0000-0000-000000000006', 2, 'intermediate', 'Flexbox & CSS Grid Systems', 'https://web.dev/learn/css/grid', 'web.dev Grid', 'Build 1D alignment with Flexbox and 2D page layouts with CSS Grid.'),
+
+  ('30000000-0000-0000-0000-000000000701', '20000000-0000-0000-0000-000000000007', 1, 'beginner', 'DOM Events, Closures & Array Methods', 'https://javascript.info/first-steps', 'javascript.info', 'Master strict equality, map/filter/reduce, and event delegation.'),
+  ('30000000-0000-0000-0000-000000000702', '20000000-0000-0000-0000-000000000007', 2, 'intermediate', 'Async/Await, Fetch & Error Handling', 'https://javascript.info/async-await', 'javascript.info Async', 'Handle HTTP 404/500 responses with response.ok and try/catch.'),
+
+  ('30000000-0000-0000-0000-000000000801', '20000000-0000-0000-0000-000000000008', 1, 'beginner', 'Branches, Commits & Pull Requests', 'https://learngitbranching.js.org/', 'Learn Git Branching', 'Create feature branches, write clear commits, and open clean PRs.'),
+  ('30000000-0000-0000-0000-000000000802', '20000000-0000-0000-0000-000000000008', 2, 'intermediate', '.gitignore & Secret Hygiene', 'https://git-scm.com/docs/gitignore', 'Git Official Docs', 'Keep .env files and API keys out of Git history.'),
+
+  -- Remaining Track Starter Flows (9-11)
+  ('30000000-0000-0000-0000-000000000901', '20000000-0000-0000-0000-000000000009', 1, 'beginner', 'OWASP Top 10 & AuthN vs AuthZ', 'https://owasp.org/www-project-top-ten/', 'OWASP Top 10', 'Understand injection, broken access control, and XSS defenses.'),
+  ('30000000-0000-0000-0000-000000001001', '20000000-0000-0000-0000-000000000010', 1, 'beginner', 'Train/Test Splits & Evaluation Metrics', 'https://developers.google.com/machine-learning/crash-course', 'Google ML Crash Course', 'Prevent data leakage and choose precision/recall vs accuracy.'),
+  ('30000000-0000-0000-0000-000000001101', '20000000-0000-0000-0000-000000000011', 1, 'intermediate', 'TypeScript Contracts & Unit Testing', 'https://www.typescriptlang.org/docs/handbook/intro.html', 'TypeScript Handbook', 'Write type-safe interfaces and test edge cases systematically.')
 on conflict (id) do nothing;
 
 -- ============================================================================
--- 3. PRACTICAL FLOW MCQS (80% PASS GATE)
+-- 3. FLOW MCQS (80% GATE) FOR ALL NEW FLOWS
 -- ============================================================================
 insert into public.flow_mcqs (id, flow_id, question, options_json, correct_answer) values
-  -- UI/UX & Figma (5 questions)
-  ('40000000-0000-0000-0000-000000000101', '20000000-0000-0000-0000-000000000001', 'Which Figma shortcut creates an Auto-Layout frame from selected layers?', '["Shift + A", "Ctrl + G", "Alt + L", "Shift + F"]'::jsonb, 'Shift + A'),
-  ('40000000-0000-0000-0000-000000000102', '20000000-0000-0000-0000-000000000001', 'In Figma Auto-Layout, when should a child element use "Fill container"?', '["When it should stretch to match the parent frame width/height", "When it must stay a fixed 24px", "Only for icons", "To hide overflow"]'::jsonb, 'When it should stretch to match the parent frame width/height'),
-  ('40000000-0000-0000-0000-000000000103', '20000000-0000-0000-0000-000000000001', 'Which format should you export UI icons in from Figma for crisp web rendering?', '["SVG", "BMP", "GIF", "72dpi JPG"]'::jsonb, 'SVG'),
-  ('40000000-0000-0000-0000-000000000104', '20000000-0000-0000-0000-000000000001', 'What does Hick''s Law advise when designing a dashboard or navigation?', '["Minimize unnecessary choices to reduce decision time", "Use as many colors as possible", "Hide all navigation", "Increase font weights everywhere"]'::jsonb, 'Minimize unnecessary choices to reduce decision time'),
-  ('40000000-0000-0000-0000-000000000105', '20000000-0000-0000-0000-000000000001', 'What is the minimum WCAG AA contrast ratio for normal body text?', '["4.5:1", "1.5:1", "2.0:1", "12:1"]'::jsonb, '4.5:1'),
+  -- HTML Foundations
+  ('40000000-0000-0000-0000-000000000501', '20000000-0000-0000-0000-000000000005', 'Which HTML element represents the main unique content of a page?', '["<main>", "<div id=\"content\">", "<section>", "<aside>"]'::jsonb, '<main>'),
+  ('40000000-0000-0000-0000-000000000502', '20000000-0000-0000-0000-000000000005', 'How should an icon-only button be labeled for screen readers?', '["aria-label", "placeholder", "alt", "data-name"]'::jsonb, 'aria-label'),
+  ('40000000-0000-0000-0000-000000000503', '20000000-0000-0000-0000-000000000005', 'Which attribute links a <label> to an <input> element?', '["for", "name", "type", "rel"]'::jsonb, 'for'),
 
-  -- Web Basics (5 questions)
-  ('40000000-0000-0000-0000-000000000201', '20000000-0000-0000-0000-000000000002', 'Which HTML element is semantic for primary site navigation?', '["<nav>", "<div>", "<span>", "<section>"]'::jsonb, '<nav>'),
-  ('40000000-0000-0000-0000-000000000202', '20000000-0000-0000-0000-000000000002', 'In CSS, what does `box-sizing: border-box` do?', '["Includes padding and border in element width/height", "Adds a 1px border", "Centers children", "Removes margin"]'::jsonb, 'Includes padding and border in element width/height'),
-  ('40000000-0000-0000-0000-000000000203', '20000000-0000-0000-0000-000000000002', 'Why must you check `response.ok` when using `fetch()`?', '["fetch() only rejects on network failure, not HTTP 404/500", "fetch() returns XML by default", "To parse CSS", "It speeds up DNS"]'::jsonb, 'fetch() only rejects on network failure, not HTTP 404/500'),
-  ('40000000-0000-0000-0000-000000000204', '20000000-0000-0000-0000-000000000002', 'What does `===` check in JavaScript?', '["Value and type", "Value only", "Reference only", "Assignment"]'::jsonb, 'Value and type'),
-  ('40000000-0000-0000-0000-000000000205', '20000000-0000-0000-0000-000000000002', 'Which CSS property creates equal columns in CSS Grid?', '["grid-template-columns: repeat(3, 1fr)", "flex-wrap: wrap", "display: block", "position: sticky"]'::jsonb, 'grid-template-columns: repeat(3, 1fr)'),
+  -- CSS & Responsive Layouts
+  ('40000000-0000-0000-0000-000000000601', '20000000-0000-0000-0000-000000000006', 'What does `box-sizing: border-box` include in width/height?', '["Padding and border", "Margin only", "Outline only", "Nothing extra"]'::jsonb, 'Padding and border'),
+  ('40000000-0000-0000-0000-000000000602', '20000000-0000-0000-0000-000000000006', 'Which CSS Grid rule creates 3 equal columns?', '["grid-template-columns: repeat(3, 1fr)", "flex-direction: row", "columns: 3px", "display: inline"]'::jsonb, 'grid-template-columns: repeat(3, 1fr)'),
+  ('40000000-0000-0000-0000-000000000603', '20000000-0000-0000-0000-000000000006', 'In Flexbox, which property centers items along the main axis?', '["justify-content: center", "align-items: stretch", "flex-wrap: wrap", "order: 1"]'::jsonb, 'justify-content: center'),
 
-  -- Cloud & Migration (4 questions)
-  ('40000000-0000-0000-0000-000000000301', '20000000-0000-0000-0000-000000000003', 'Which Azure service is the direct equivalent of AWS S3?', '["Azure Blob Storage", "Azure Functions", "Azure AD", "Azure DNS"]'::jsonb, 'Azure Blob Storage'),
-  ('40000000-0000-0000-0000-000000000302', '20000000-0000-0000-0000-000000000003', 'Why follow least-privilege in IAM?', '["Limits blast radius if credentials leak", "Reduces S3 storage cost", "Speeds up builds", "Disables HTTPS"]'::jsonb, 'Limits blast radius if credentials leak'),
-  ('40000000-0000-0000-0000-000000000303', '20000000-0000-0000-0000-000000000003', 'What does a Dockerfile define?', '["Reproducible steps to build a container image", "An S3 bucket policy", "A DNS A-record", "A SQL table"]'::jsonb, 'Reproducible steps to build a container image'),
-  ('40000000-0000-0000-0000-000000000304', '20000000-0000-0000-0000-000000000003', 'Why store secrets in environment variables instead of source code?', '["Keeps credentials out of Git history and lets each environment differ", "Makes HTML smaller", "Required by CSS", "Avoids TLS"]'::jsonb, 'Keeps credentials out of Git history and lets each environment differ'),
+  -- JavaScript Core & DOM
+  ('40000000-0000-0000-0000-000000000701', '20000000-0000-0000-0000-000000000007', 'Why check `response.ok` after `await fetch(url)`?', '["fetch() does not reject on HTTP 404/500", "fetch() returns CSS", "It parses JSON automatically", "It retries 3 times"]'::jsonb, 'fetch() does not reject on HTTP 404/500'),
+  ('40000000-0000-0000-0000-000000000702', '20000000-0000-0000-0000-000000000007', 'What does `===` check in JavaScript?', '["Value and type", "Value only", "Reference only", "Truthiness"]'::jsonb, 'Value and type'),
+  ('40000000-0000-0000-0000-000000000703', '20000000-0000-0000-0000-000000000007', 'What does `Array.prototype.map()` return?', '["A new array of the same length", "undefined", "A boolean", "Mutates original array only"]'::jsonb, 'A new array of the same length'),
 
-  -- Backend & APIs (4 questions)
-  ('40000000-0000-0000-0000-000000000401', '20000000-0000-0000-0000-000000000004', 'Which HTTP status code means a resource was successfully created?', '["201", "404", "401", "500"]'::jsonb, '201'),
-  ('40000000-0000-0000-0000-000000000402', '20000000-0000-0000-0000-000000000004', 'What does Row-Level Security (RLS) in PostgreSQL enforce?', '["Per-row access rules at the database layer", "Frontend CSS themes", "DNS caching", "Image resizing"]'::jsonb, 'Per-row access rules at the database layer'),
-  ('40000000-0000-0000-0000-000000000403', '20000000-0000-0000-0000-000000000004', 'What is the difference between 401 and 403 HTTP responses?', '["401 is unauthenticated; 403 is authenticated but forbidden", "They are identical", "403 means server crash", "401 means redirect"]'::jsonb, '401 is unauthenticated; 403 is authenticated but forbidden'),
-  ('40000000-0000-0000-0000-000000000404', '20000000-0000-0000-0000-000000000004', 'Why add an index on a foreign key column?', '["Speeds up JOINs and filtered lookups", "Encrypts passwords", "Deletes duplicate rows", "Compresses JSON"]'::jsonb, 'Speeds up JOINs and filtered lookups')
+  -- Git & Developer Workflow
+  ('40000000-0000-0000-0000-000000000801', '20000000-0000-0000-0000-000000000008', 'Which command creates and switches to a new branch?', '["git checkout -b feat/ui", "git branch feat/ui", "git merge feat/ui", "git status"]'::jsonb, 'git checkout -b feat/ui'),
+  ('40000000-0000-0000-0000-000000000802', '20000000-0000-0000-0000-000000000008', 'Where should `.env.local` be listed so secrets are never pushed?', '["In .gitignore", "In package.json", "In README.md", "In tsconfig.json"]'::jsonb, 'In .gitignore'),
+  ('40000000-0000-0000-0000-000000000803', '20000000-0000-0000-0000-000000000008', 'What does `git status` show?', '["Modified, staged, and untracked files", "Remote Vercel logs", "Database rows", "NPM vulnerabilities"]'::jsonb, 'Modified, staged, and untracked files'),
+
+  -- Cybersecurity, AI/ML, Software Dev
+  ('40000000-0000-0000-0000-000000000901', '20000000-0000-0000-0000-000000000009', 'What prevents SQL injection in backend queries?', '["Parameterized queries / prepared statements", "Using HTTP instead of HTTPS", "Storing passwords in plaintext", "Disabling CORS"]'::jsonb, 'Parameterized queries / prepared statements'),
+  ('40000000-0000-0000-0000-000000001001', '20000000-0000-0000-0000-000000000010', 'Why fit StandardScaler ONLY on training data?', '["To prevent test-set distribution leakage", "To reduce RAM", "Python requires it", "To double accuracy"]'::jsonb, 'To prevent test-set distribution leakage'),
+  ('40000000-0000-0000-0000-000000001101', '20000000-0000-0000-0000-000000000011', 'Why write TypeScript interfaces for API payloads?', '["Catch shape mismatches at compile time before runtime", "Make CSS faster", "Bypass database RLS", "Compress PNGs"]'::jsonb, 'Catch shape mismatches at compile time before runtime')
 on conflict (id) do nothing;
 
 -- ============================================================================
--- 4. 25 ONBOARDING SCREENING MCQS
+-- 4. GRANULAR 25-QUESTION WEB DEVELOPMENT BANK (20 CORE + 5 LIMIT-CHECK)
 -- ============================================================================
-insert into public.screening_questions (id, question, options_json, correct_answer, category) values
-  ('50000000-0000-0000-0000-000000000001', 'What does HTTP status code 404 indicate?', '["Server crashed", "Resource not found", "Unauthorized", "Redirect"]'::jsonb, 'Resource not found', 'Backend'),
-  ('50000000-0000-0000-0000-000000000002', 'In Git, which command creates and switches to a new branch?', '["git branch feat", "git checkout -b feat", "git merge feat", "git push feat"]'::jsonb, 'git checkout -b feat', 'Tools'),
-  ('50000000-0000-0000-0000-000000000003', 'Average-case lookup complexity in a hash map?', '["O(n)", "O(log n)", "O(1)", "O(n^2)"]'::jsonb, 'O(1)', 'CS'),
-  ('50000000-0000-0000-0000-000000000004', 'Semantic HTML tag for standalone article content?', '["<div>", "<span>", "<article>", "<b>"]'::jsonb, '<article>', 'Frontend'),
-  ('50000000-0000-0000-0000-000000000005', 'What does `box-sizing: border-box` include in width/height?', '["Border only", "Padding and border", "Margin only", "Shadow"]'::jsonb, 'Padding and border', 'Frontend'),
-  ('50000000-0000-0000-0000-000000000006', 'In JavaScript, what does `===` compare?', '["Value only", "Value and type", "Memory address", "Assignment"]'::jsonb, 'Value and type', 'Frontend'),
-  ('50000000-0000-0000-0000-000000000007', 'Why use Figma before writing frontend code?', '["Figma compiles to Rust", "Align on layout, hierarchy, and states cheaply", "Replaces Postgres", "Hosts APIs"]'::jsonb, 'Align on layout, hierarchy, and states cheaply', 'UI/UX'),
-  ('50000000-0000-0000-0000-000000000008', 'What is a primary key in SQL?', '["Encrypted password", "Unique identifier for each row", "CSS selector", "Backup file"]'::jsonb, 'Unique identifier for each row', 'Backend'),
-  ('50000000-0000-0000-0000-000000000009', 'Which AWS service is primarily for object storage?', '["EC2", "S3", "RDS", "IAM"]'::jsonb, 'S3', 'Cloud'),
-  ('50000000-0000-0000-0000-000000000010', 'What does DNS translate?', '["SQL to JSON", "Domain names to IP addresses", "HTML to DOM", "TS to JS"]'::jsonb, 'Domain names to IP addresses', 'Cloud'),
-  ('50000000-0000-0000-0000-000000000011', 'Why do React list items need a stable `key` prop?', '["For SEO", "To track item identity across renders", "For Tailwind", "To encrypt props"]'::jsonb, 'To track item identity across renders', 'Frontend'),
-  ('50000000-0000-0000-0000-000000000012', 'Authentication vs Authorization:', '["Identical", "AuthN verifies identity; AuthZ checks permissions", "AuthZ is passwords only", "AuthN is APIs only"]'::jsonb, 'AuthN verifies identity; AuthZ checks permissions', 'Backend'),
-  ('50000000-0000-0000-0000-000000000013', 'What is WCAG contrast ratio about?', '["Animation speed", "Text legibility against background", "Image compression", "Grid columns"]'::jsonb, 'Text legibility against background', 'UI/UX'),
-  ('50000000-0000-0000-0000-000000000014', 'Which Figma feature creates responsive resizing frames?', '["Auto-Layout", "Pen Tool", "Slice", "Eyedropper"]'::jsonb, 'Auto-Layout', 'UI/UX'),
-  ('50000000-0000-0000-0000-000000000015', 'Which HTTP method is conventionally idempotent for full updates?', '["POST", "PUT", "CONNECT", "TRACE"]'::jsonb, 'PUT', 'Backend'),
-  ('50000000-0000-0000-0000-000000000016', 'What must NEVER be committed to a public repo?', '["README.md", ".env secret keys", "package.json", "TypeScript types"]'::jsonb, '.env secret keys', 'Tools'),
-  ('50000000-0000-0000-0000-000000000017', 'What does `npm run build` do in Next.js?', '["Deletes node_modules", "Compiles and optimizes for production", "Starts Postgres", "Runs ESLint only"]'::jsonb, 'Compiles and optimizes for production', 'Tools'),
-  ('50000000-0000-0000-0000-000000000018', 'Base spacing unit in an 8pt design system?', '["5px", "8px", "10px", "13px"]'::jsonb, '8px', 'UI/UX'),
-  ('50000000-0000-0000-0000-000000000019', 'What is a CDN used for?', '["Running SQL", "Caching assets near users at edge locations", "Writing tests", "Git branching"]'::jsonb, 'Caching assets near users at edge locations', 'Cloud'),
-  ('50000000-0000-0000-0000-000000000020', 'What does Docker package together?', '["App code and its runtime dependencies", "Only CSS files", "Only SQL rows", "Browser bookmarks"]'::jsonb, 'App code and its runtime dependencies', 'Cloud'),
-  ('50000000-0000-0000-0000-000000000021', 'Which HTML attribute labels an icon-only button for screen readers?', '["title", "aria-label", "data-icon", "placeholder"]'::jsonb, 'aria-label', 'Frontend'),
-  ('50000000-0000-0000-0000-000000000022', 'What does `Array.prototype.map()` return?', '["undefined", "A new array of equal length", "A single sum", "Mutates only"]'::jsonb, 'A new array of equal length', 'Frontend'),
-  ('50000000-0000-0000-0000-000000000023', 'Why use Component Variants in Figma?', '["Group related states like hover/disabled", "Export SQL", "Add audio", "Reduce RAM"]'::jsonb, 'Group related states like hover/disabled', 'UI/UX'),
-  ('50000000-0000-0000-0000-000000000024', 'Which AWS service manages identities and permissions?', '["S3", "IAM", "EC2", "Route 53"]'::jsonb, 'IAM', 'Cloud'),
-  ('50000000-0000-0000-0000-000000000025', 'What does `git status` show?', '["Database schema", "Working tree & staged changes", "Vercel logs", "CPU usage"]'::jsonb, 'Working tree & staged changes', 'Tools')
-on conflict (id) do nothing;
+insert into public.screening_questions (id, question, options_json, correct_answer, category, track, sub_skill, tier) values
+  -- CORE: HTML (4)
+  ('50000000-0000-0000-0000-000000000001', 'Which HTML tag is semantic for standalone article content?', '["<div>", "<span>", "<article>", "<b>"]'::jsonb, '<article>', 'HTML', 'Web Development', 'HTML', 'core'),
+  ('50000000-0000-0000-0000-000000000002', 'Which HTML attribute labels an icon-only button for screen readers?', '["title", "aria-label", "data-icon", "placeholder"]'::jsonb, 'aria-label', 'HTML', 'Web Development', 'HTML', 'core'),
+  ('50000000-0000-0000-0000-000000000003', 'Which element represents the primary navigation block of a page?', '["<nav>", "<header>", "<section>", "<aside>"]'::jsonb, '<nav>', 'HTML', 'Web Development', 'HTML', 'core'),
+  ('50000000-0000-0000-0000-000000000004', 'Which attribute binds a <label> to a specific <input> id?', '["for", "name", "value", "type"]'::jsonb, 'for', 'HTML', 'Web Development', 'HTML', 'core'),
 
--- ============================================================================
--- 5. 4 MATCHING BADGE-GATED JOBS
--- ============================================================================
-insert into public.jobs (id, title, company, location, employment_type, salary_range, description, required_badges, required_tags, status) values
-  (
-    '60000000-0000-0000-0000-000000000001',
-    'Junior Product Designer / UI Engineer',
-    'Northstar Labs',
-    'Remote',
-    'Internship',
-    '$28 - $35 / hr',
-    'Design and ship clean interfaces from Figma auto-layout specs into responsive HTML/CSS.',
-    array['Web Basics Verified', 'UI/UX Verified'],
-    array['Figma', 'Auto-Layout', 'HTML/CSS'],
-    'open'
-  ),
-  (
-    '60000000-0000-0000-0000-000000000002',
-    'Frontend Intern',
-    'Northstar Labs',
-    'Remote',
-    'Internship',
-    '$25 - $32 / hr',
-    'Build accessible React components, manage Git workflows, and collaborate with product designers.',
-    array['Web Basics Verified'],
-    array['HTML/CSS', 'JavaScript', 'Git'],
-    'open'
-  ),
-  (
-    '60000000-0000-0000-0000-000000000003',
-    'Junior Cloud Operations Intern',
-    'Northstar Labs',
-    'Hybrid',
-    'Internship',
-    '$30 - $38 / hr',
-    'Support AWS S3 static hosting, Azure migrations, and containerized CI/CD deployments.',
-    array['Web Basics Verified', 'Cloud Ready'],
-    array['AWS S3', 'Azure', 'Migration'],
-    'open'
-  ),
-  (
-    '60000000-0000-0000-0000-000000000004',
-    'Junior Backend Developer',
-    'Northstar Labs',
-    'Remote',
-    'Full-time',
-    '$70k - $85k',
-    'Build REST APIs, PostgreSQL schemas with Row-Level Security, and reliable auth flows.',
-    array['Web Basics Verified', 'API Builder'],
-    array['REST API', 'PostgreSQL', 'Auth'],
-    'open'
-  )
-on conflict (id) do nothing;
+  -- CORE: CSS (4)
+  ('50000000-0000-0000-0000-000000000005', 'What does `box-sizing: border-box` include in width/height?', '["Border only", "Padding and border", "Margin only", "Shadow"]'::jsonb, 'Padding and border', 'CSS', 'Web Development', 'CSS', 'core'),
+  ('50000000-0000-0000-0000-000000000006', 'Which CSS property creates equal columns in CSS Grid?', '["grid-template-columns: repeat(3, 1fr)", "flex-wrap: wrap", "display: block", "position: sticky"]'::jsonb, 'grid-template-columns: repeat(3, 1fr)', 'CSS', 'Web Development', 'CSS', 'core'),
+  ('50000000-0000-0000-0000-000000000007', 'Which Flexbox property aligns items along the cross axis?', '["align-items", "justify-content", "flex-basis", "gap"]'::jsonb, 'align-items', 'CSS', 'Web Development', 'CSS', 'core'),
+  ('50000000-0000-0000-0000-000000000008', 'Which selector has the highest CSS specificity?', '["#header", ".header", "header", "*"]'::jsonb, '#header', 'CSS', 'Web Development', 'CSS', 'core'),
+
+  -- CORE: JavaScript (4)
+  ('50000000-0000-0000-0000-000000000009', 'In JavaScript, what does `===` compare?', '["Value only", "Value and type", "Memory address", "Assignment"]'::jsonb, 'Value and type', 'JavaScript', 'Web Development', 'JavaScript', 'core'),
+  ('50000000-0000-0000-0000-000000000010', 'What does `Array.prototype.map()` return?', '["undefined", "A new array of equal length", "A single sum", "Mutates only"]'::jsonb, 'A new array of equal length', 'JavaScript', 'Web Development', 'JavaScript', 'core'),
+  ('50000000-0000-0000-0000-000000000011', 'Why check `response.ok` after `await fetch(url)`?', '["fetch() only rejects on network error, not HTTP 404/500", "fetch() returns XML", "To parse CSS", "To cache DNS"]'::jsonb, 'fetch() only rejects on network error, not HTTP 404/500', 'JavaScript', 'Web Development', 'JavaScript', 'core'),
+  ('50000000-0000-0000-0000-000000000012', 'Why do React list items need a stable `key` prop?', '["For SEO", "To track item identity across renders", "For Tailwind", "To encrypt props"]'::jsonb, 'To track item identity across renders', 'JavaScript', 'Web Development', 'JavaScript', 'core'),
+
+  -- CORE: Git & Tooling (4)
+  ('50000000-0000-0000-0000-000000000013', 'In Git, which command creates and switches to a new branch?', '["git branch feat", "git checkout -b feat", "git merge feat", "git push feat"]'::jsonb, 'git checkout -b feat', 'Git & Tooling', 'Web Development', 'Git & Tooling', 'core'),
+  ('50000000-0000-0000-0000-000000000014', 'What must NEVER be committed to a public repo?', '["README.md", ".env secret keys", "package.json", "TypeScript types"]'::jsonb, '.env secret keys', 'Git & Tooling', 'Web Development', 'Git & Tooling', 'core'),
+  ('50000000-0000-0000-0000-000000000015', 'What does `npm run build` do in Next.js?', '["Deletes node_modules", "Compiles and optimizes for production", "Starts Postgres", "Runs ESLint only"]'::jsonb, 'Compiles and optimizes for production', 'Git & Tooling', 'Web Development', 'Git & Tooling', 'core'),
+  ('50000000-0000-0000-0000-000000000016', 'What does `git status` show?', '["Database schema", "Working tree & staged changes", "Vercel logs", "CPU usage"]'::jsonb, 'Working tree & staged changes', 'Git & Tooling', 'Web Development', 'Git & Tooling', 'core'),
+
+  -- CORE: Responsive UI (4)
+  ('50000000-0000-0000-0000-000000000017', 'What is the minimum WCAG AA contrast ratio for normal body text?', '["1.5:1", "2.0:1", "4.5:1", "10:1"]'::jsonb, '4.5:1', 'Responsive UI', 'Web Development', 'Responsive UI', 'core'),
+  ('50000000-0000-0000-0000-000000000018', 'Base spacing unit in an 8pt design system?', '["5px", "8px", "10px", "13px"]'::jsonb, '8px', 'Responsive UI', 'Web Development', 'Responsive UI', 'core'),
+  ('50000000-0000-0000-0000-000000000019', 'Why use mobile-first `@media (min-width: ...)` queries?', '["Styles progressively enhance from small screens up", "Browsers block max-width", "Images load slower", "Required by HTML5"]'::jsonb, 'Styles progressively enhance from small screens up', 'Responsive UI', 'Web Development', 'Responsive UI', 'core'),
+  ('50000000-0000-0000-0000-000000000020', 'Which relative CSS unit scales with the root `<html>` font size?', '["rem", "px", "em", "vw"]'::jsonb, 'rem', 'Responsive UI', 'Web Development', 'Responsive UI', 'core'),
+
+  -- LIMIT-CHECK (5 High-Level Debugging / Architecture / Performance Questions)
+  ('50000000-0000-0000-0000-000000000021', '[Limit Check] A React component fetches data in `useEffect` and calls `setState` after unmounting on fast navigation. What prevents stale updates?', '["Return an AbortController / cleanup flag from useEffect", "Add more console.log calls", "Wrap in CSS display:none", "Use var instead of const"]'::jsonb, 'Return an AbortController / cleanup flag from useEffect', 'Architecture', 'Web Development', 'JavaScript', 'limit'),
+  ('50000000-0000-0000-0000-000000000022', '[Limit Check] A page has Cumulative Layout Shift (CLS) when images load. What is the cleanest fix?', '["Set explicit width/height or aspect-ratio on images", "Increase z-index", "Use position: fixed", "Disable caching"]'::jsonb, 'Set explicit width/height or aspect-ratio on images', 'Performance', 'Web Development', 'CSS', 'limit'),
+  ('50000000-0000-0000-0000-000000000023', '[Limit Check] Why does `Promise.all([a(), b()])` fail fast if `a()` rejects while `b()` is still running?', '["Promise.all rejects immediately on the first rejection; use Promise.allSettled to await all", "JavaScript is multi-threaded", "b() is deleted from memory", "It retries a()"]'::jsonb, 'Promise.all rejects immediately on the first rejection; use Promise.allSettled to await all', 'Debugging', 'Web Development', 'JavaScript', 'limit'),
+  ('50000000-0000-0000-0000-000000000024', '[Limit Check] A secret API key was committed 3 commits ago. Why is deleting the line in a new commit NOT enough?', '["The key still exists in Git commit history and must be rotated + purged", "Git automatically encrypts old commits", "GitHub deletes old commits after 1 hour", "Only .gitignore matters"]'::jsonb, 'The key still exists in Git commit history and must be rotated + purged', 'Security', 'Web Development', 'Git & Tooling', 'limit'),
+  ('50000000-0000-0000-0000-000000000025', '[Limit Check] Which HTTP status code and header pattern best prevents redundant data transfer for unchanged static assets?', '["304 Not Modified with ETag / Cache-Control", "500 Internal Server Error", "201 Created with no-store", "404 Not Found"]'::jsonb, '304 Not Modified with ETag / Cache-Control', 'Architecture', 'Web Development', 'Responsive UI', 'limit')
+on conflict (id) do update set
+  question = excluded.question,
+  options_json = excluded.options_json,
+  correct_answer = excluded.correct_answer,
+  category = excluded.category,
+  track = excluded.track,
+  sub_skill = excluded.sub_skill,
+  tier = excluded.tier;

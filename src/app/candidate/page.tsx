@@ -3,6 +3,8 @@ import { AlertCircle, ArrowRight, CheckCircle2, Lock, Sparkles } from "lucide-re
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActivityHeatmap } from "@/components/activity-heatmap";
+import { RoadmapFlowchart } from "@/components/roadmap-flowchart";
+import { RoadmapNode } from "@/lib/types";
 
 export default async function CandidateHomePage() {
   const { profile } = await requireRole(["candidate"]);
@@ -169,15 +171,15 @@ export default async function CandidateHomePage() {
         </div>
       </div>
 
-      {/* Onboarding Screening CTA if not completed */}
-      {!latestAttempt && (
+      {/* Onboarding Screening CTA or Saved Prerequisite Roadmap */}
+      {!latestAttempt ? (
         <div className="flex flex-col justify-between gap-4 rounded-[12px] border border-[var(--accent)]/40 bg-[var(--accent)]/10 p-5 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
             <div>
               <p className="text-[14px] font-semibold">Take your 25-Question Onboarding Screening</p>
               <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
-                Auto-scores your level and recommends the right starting flows.
+                Tests granular sub-skills + 5 limit-check questions to build your ordered prerequisite roadmap.
               </p>
             </div>
           </div>
@@ -188,6 +190,24 @@ export default async function CandidateHomePage() {
             Start Screening <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
+      ) : (
+        Array.isArray(latestAttempt.roadmap_json) &&
+        latestAttempt.roadmap_json.length > 0 && (
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h2 className="text-[15px] font-medium">Your Prerequisite Roadmap</h2>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  Ordered from detected gaps to next-level flows. Click any node to open it.
+                </p>
+              </div>
+              <Link href="/candidate/screening" className="text-[12px] text-[var(--accent)] hover:underline">
+                Retake diagnostic
+              </Link>
+            </div>
+            <RoadmapFlowchart nodes={(latestAttempt.roadmap_json as RoadmapNode[]).slice(0, 4)} />
+          </div>
+        )
       )}
 
       {/* Resume Card */}

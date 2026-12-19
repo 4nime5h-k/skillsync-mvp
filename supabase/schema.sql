@@ -30,6 +30,9 @@ create table if not exists public.flows (
   title text not null,
   slug text not null unique,
   badge_name text not null,
+  track text not null default 'Web Development',
+  sub_skill text not null default 'General',
+  prerequisite_flow_ids uuid[] not null default '{}',
   description text not null default '',
   submission_link_type text not null default 'github' check (submission_link_type in ('figma', 'github', 'url')),
   required_tags text[] not null default '{}',
@@ -65,15 +68,22 @@ create table if not exists public.screening_questions (
   question text not null,
   options_json jsonb not null default '[]'::jsonb,
   correct_answer text not null,
-  category text not null default 'General'
+  category text not null default 'General',
+  track text not null default 'Web Development',
+  sub_skill text not null default 'General',
+  tier text not null default 'core' check (tier in ('core', 'limit'))
 );
 
 create table if not exists public.screening_attempts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
+  track text not null default 'Web Development',
   score_pct integer not null default 0,
+  limit_score_pct integer not null default 0,
   assigned_level text not null default 'beginner' check (assigned_level in ('beginner', 'intermediate', 'advanced')),
+  sub_skill_scores jsonb not null default '{}'::jsonb,
   recommended_flow_ids uuid[] not null default '{}',
+  roadmap_json jsonb not null default '[]'::jsonb,
   answers_json jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );

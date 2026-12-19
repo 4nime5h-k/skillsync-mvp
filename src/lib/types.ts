@@ -23,12 +23,33 @@ export interface Flow {
   title: string;
   slug: string;
   badge_name: string;
+  track?: string;
+  sub_skill?: string;
+  prerequisite_flow_ids?: string[];
   description: string;
   submission_link_type: SubmissionLinkType;
   required_tags: string[];
   pass_threshold: number;
   status: "draft" | "published";
   created_at: string;
+}
+
+export type RoadmapNodeStatus =
+  | "gap"
+  | "revision"
+  | "passed"
+  | "next_up";
+
+export interface RoadmapNode {
+  stepNumber: number;
+  flowId: string;
+  title: string;
+  badgeName: string;
+  subSkill: string;
+  status: RoadmapNodeStatus;
+  statusLabel: string;
+  reason: string;
+  scorePct: number | null;
 }
 
 export interface NotificationItem {
