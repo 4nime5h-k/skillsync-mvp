@@ -95,17 +95,21 @@ async function upsertUser(u) {
 
   const { error: profErr } = await supabase
     .from("profiles")
-    .update({
-      full_name: u.full_name,
-      username: u.username,
-      role: u.role,
-      bio: u.bio || "",
-      avatar_id: u.avatar_id || "avatar-1",
-      company_name: u.company_name || "",
-      proof_url: u.proof_url || "",
-      domain_tags: u.domain_tags || [],
-    })
-    .eq("id", user.id);
+    .upsert(
+      {
+        id: user.id,
+        email: u.email,
+        full_name: u.full_name,
+        username: u.username,
+        role: u.role,
+        bio: u.bio || "",
+        avatar_id: u.avatar_id || "avatar-1",
+        company_name: u.company_name || "",
+        proof_url: u.proof_url || "",
+        domain_tags: u.domain_tags || [],
+      },
+      { onConflict: "id" }
+    );
 
   if (profErr) throw profErr;
   console.log(`Ready: ${u.email} (${u.role})`);
