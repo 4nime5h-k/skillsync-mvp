@@ -1,4 +1,5 @@
-// Optional helper script to create the 4 SkillSync test accounts + 2 sample jobs.
+// Optional helper script to create the 3 SkillSync v1 test accounts (Candidate, Expert Validator, Recruiter)
+// and link the 4 flows + 4 badge-gated jobs.
 // Usage: node scripts/seed-users.mjs (requires NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local)
 
 import fs from "node:fs";
@@ -30,7 +31,6 @@ if (!url || !serviceKey) {
   process.exit(1);
 }
 
-// Node 20 doesn't expose global WebSocket by default; stub it since this script only uses Auth/PostgREST.
 if (typeof globalThis.WebSocket === "undefined") {
   globalThis.WebSocket = class {};
 }
@@ -46,9 +46,8 @@ const TEST_USERS = [
     full_name: "Ankit Sharma",
     username: "ankit",
     role: "candidate",
-    approval_status: "approved",
-    bio: "BTech CS sophomore building strong web, UI/UX, and cloud fundamentals.",
-    github_url: "https://github.com/ankit-dev",
+    bio: "BTech CS student building verified foundations across UI/UX, Web, and Cloud.",
+    avatar_id: "avatar-1",
   },
   {
     email: "expert@skillsync.test",
@@ -56,8 +55,11 @@ const TEST_USERS = [
     full_name: "Maya Lin",
     username: "mayalin",
     role: "expert",
-    approval_status: "approved",
-    bio: "Staff Frontend & Design Systems Engineer mentoring CS students.",
+    bio: "Staff Product & Design Systems Engineer reviewing Top 1% candidate builds.",
+    company_name: "Linearity Studio",
+    proof_url: "https://github.com/mayalin",
+    domain_tags: ["Figma", "Auto-Layout", "HTML/CSS", "Design System"],
+    avatar_id: "avatar-2",
   },
   {
     email: "recruiter@skillsync.test",
@@ -65,16 +67,9 @@ const TEST_USERS = [
     full_name: "Jordan Patel",
     username: "jordanpatel",
     role: "recruiter",
-    approval_status: "approved",
     company_name: "Northstar Labs",
-  },
-  {
-    email: "admin@skillsync.test",
-    password: "SkillSync123!",
-    full_name: "SkillSync Admin",
-    username: "admin",
-    role: "admin",
-    approval_status: "approved",
+    bio: "Technical Recruiter hiring verified builders with proven project defenses.",
+    avatar_id: "avatar-3",
   },
 ];
 
@@ -90,7 +85,7 @@ async function upsertUser(u) {
       user_metadata: {
         full_name: u.full_name,
         username: u.username,
-        role: u.role === "admin" ? "candidate" : u.role,
+        role: u.role,
         company_name: u.company_name || "",
       },
     });
@@ -104,11 +99,11 @@ async function upsertUser(u) {
       full_name: u.full_name,
       username: u.username,
       role: u.role,
-      approval_status: u.approval_status,
       bio: u.bio || "",
+      avatar_id: u.avatar_id || "avatar-1",
       company_name: u.company_name || "",
-      github_url: u.github_url || "",
-      is_active: true,
+      proof_url: u.proof_url || "",
+      domain_tags: u.domain_tags || [],
     })
     .eq("id", user.id);
 
@@ -123,96 +118,24 @@ async function main() {
     ids[u.role] = await upsertUser(u);
   }
 
-  // Assign starter flows to expert author
-  await supabase
-    .from("flows")
-    .update({ author_id: ids.expert })
-    .is("author_id", null);
+  await supabase.from("flows").update({ author_id: ids.expert }).is("author_id", null);
+  await supabase.from("jobs").update({ recruiter_id: ids.recruiter }).is("recruiter_id", null);
 
-  // Seed 2 sample jobs if none exist
-  const { count: jobCount } = await supabase.from("jobs").select("id", { count: "exact", head: true });
-  if (!jobCount || jobCount === 0) {
-    await supabase.from("jobs").insert([
-      {
-        recruiter_id: ids.recruiter,
-        title: "Frontend Engineer Intern",
-        company: "Northstar Labs",
-        location: "Remote",
-        employment_type: "Internship",
-        required_skills: ["Frontend Web Dev", "UI/UX & Figma"],
-        salary_range: "$28 - $35 / hr",
-        description:
-          "Join our product engineering team to build accessible React interfaces from Figma specs. We value clear thinking, clean HTML/CSS, and verified project explanations.",
-        status: "open",
-      },
-      {
-        recruiter_id: ids.recruiter,
-        title: "Junior Full-Stack & Cloud Associate",
-        company: "Northstar Labs",
-        location: "Bengaluru / Hybrid",
-        employment_type: "Full-time",
-        required_skills: ["Frontend Web Dev", "Cloud / AWS Basics"],
-        salary_range: "$65k - $80k",
-        description:
-          "Own internal dashboards and static/serverless deployments on AWS. Ideal for recent grads who have shipped real projects beyond localhost.",
-        status: "open",
-      },
-    ]);
-    console.log("Seeded 2 sample jobs.");
+  const { count: notifCount } = await supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", ids.candidate);
+
+  if (!notifCount || notifCount === 0) {
+    await supabase.from("notifications").insert({
+      user_id: ids.candidate,
+      title: "Welcome to SkillSync",
+      body: "Start with UI/UX & Figma or take your 25-question screening.",
+      target_url: "/candidate/browse",
+    });
   }
 
-  // Seed realistic candidate activity for Ankit
-  const frontendFlowId = "20000000-0000-0000-0000-000000000001";
-  const uiuxFlowId = "20000000-0000-0000-0000-000000000002";
-
-  await supabase.from("enrollments").upsert(
-    [
-      {
-        user_id: ids.candidate,
-        flow_id: frontendFlowId,
-        selected_end_project_id: "40000000-0000-0000-0000-000000000101",
-        status: "active",
-        placed_level: "intermediate",
-      },
-      {
-        user_id: ids.candidate,
-        flow_id: uiuxFlowId,
-        selected_end_project_id: "40000000-0000-0000-0000-000000000201",
-        status: "active",
-        placed_level: "beginner",
-      },
-    ],
-    { onConflict: "user_id,flow_id" }
-  );
-
-  await supabase.from("step_progress").upsert(
-    [
-      {
-        user_id: ids.candidate,
-        flow_id: frontendFlowId,
-        step_id: "30000000-0000-0000-0000-000000000101",
-        status: "skipped",
-        submission_text: "Placed past via screening",
-      },
-      {
-        user_id: ids.candidate,
-        flow_id: frontendFlowId,
-        step_id: "30000000-0000-0000-0000-000000000102",
-        status: "skipped",
-        submission_text: "Placed past via screening",
-      },
-      {
-        user_id: ids.candidate,
-        flow_id: frontendFlowId,
-        step_id: "30000000-0000-0000-0000-000000000103",
-        status: "completed",
-        submission_text: "fetch() only rejects on network failure; HTTP 404/500 resolve normally so we check response.ok.",
-      },
-    ],
-    { onConflict: "user_id,step_id" }
-  );
-
-  console.log("Done! You can now sign in with any of the 4 test accounts.");
+  console.log("Done! 3 test accounts + 4 flows + 4 jobs are ready.");
 }
 
 main().catch((err) => {

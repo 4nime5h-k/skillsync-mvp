@@ -28,12 +28,9 @@ export async function requireRole(allowedRoles: UserRole[]): Promise<{
     redirect("/login");
   }
 
-  if (!profile.is_active) {
-    redirect("/login?error=deactivated");
-  }
-
-  if (!allowedRoles.includes(profile.role as UserRole)) {
-    redirect(roleHomePath(profile.role as UserRole));
+  const role = profile.role as UserRole;
+  if (!allowedRoles.includes(role)) {
+    redirect(roleHomePath(role));
   }
 
   return { profile: profile as Profile };

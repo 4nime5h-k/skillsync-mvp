@@ -1,6 +1,6 @@
-export type UserRole = "candidate" | "expert" | "recruiter" | "admin";
-export type ApprovalStatus = "pending" | "approved" | "rejected";
+export type UserRole = "candidate" | "expert" | "recruiter";
 export type SkillLevel = "beginner" | "intermediate" | "advanced";
+export type SubmissionLinkType = "figma" | "github" | "url";
 
 export interface Profile {
   id: string;
@@ -8,163 +8,27 @@ export interface Profile {
   full_name: string;
   username: string;
   role: UserRole;
-  approval_status: ApprovalStatus;
-  is_active: boolean;
   bio: string;
+  avatar_id: string;
   company_name: string;
-  github_url: string;
-  created_at: string;
-}
-
-export interface Domain {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
+  proof_url: string;
+  domain_tags: string[];
+  tour_completed: boolean;
   created_at: string;
 }
 
 export interface Flow {
   id: string;
-  domain_id: string;
   author_id: string | null;
   title: string;
+  slug: string;
+  badge_name: string;
   description: string;
+  submission_link_type: SubmissionLinkType;
+  required_tags: string[];
+  pass_threshold: number;
   status: "draft" | "published";
   created_at: string;
-  domains?: Domain;
-  profiles?: Pick<Profile, "full_name" | "username"> | null;
-}
-
-export interface FlowStep {
-  id: string;
-  flow_id: string;
-  step_order: number;
-  level: SkillLevel;
-  title: string;
-  resource_url: string;
-  resource_type: "video" | "docs" | "guide";
-  task_type: "mcq" | "text" | "code";
-  task_prompt: string;
-  task_options_json: string[];
-  task_answer: string;
-}
-
-export interface FlowEndProject {
-  id: string;
-  flow_id: string;
-  title: string;
-  description: string;
-}
-
-export interface ScreeningQuestion {
-  id: string;
-  scope: "onboarding" | "flow";
-  flow_id: string | null;
-  question_type: "mcq" | "text";
-  prompt: string;
-  options_json: string[];
-  correct_answer: string;
-}
-
-export interface ScreeningAttempt {
-  id: string;
-  user_id: string;
-  flow_id: string | null;
-  score_pct: number;
-  assigned_level: SkillLevel;
-  answers_json: Record<string, string>;
-  created_at: string;
-}
-
-export interface Enrollment {
-  id: string;
-  user_id: string;
-  flow_id: string;
-  selected_end_project_id: string | null;
-  status: "active" | "archived" | "completed";
-  placed_level: SkillLevel;
-  created_at: string;
-  flows?: Flow;
-}
-
-export interface StepProgress {
-  id: string;
-  user_id: string;
-  flow_id: string;
-  step_id: string;
-  status: "completed" | "skipped";
-  submission_text: string;
-  completed_at: string;
-}
-
-export interface ProjectSubmission {
-  id: string;
-  user_id: string;
-  flow_id: string;
-  end_project_id: string | null;
-  reviewer_id: string | null;
-  github_url: string;
-  demo_url: string;
-  explanation: string;
-  status: "pending" | "changes_requested" | "approved" | "rejected";
-  updated_at: string;
-  flows?: { title: string; domain_id: string; domains?: { name: string } };
-  flow_end_projects?: { title: string } | null;
-  profiles?: Pick<Profile, "id" | "full_name" | "username" | "email"> | null;
-}
-
-export interface SubmissionComment {
-  id: string;
-  submission_id: string;
-  author_id: string;
-  body: string;
-  created_at: string;
-  profiles?: Pick<Profile, "full_name" | "username" | "role"> | null;
-}
-
-export interface Credential {
-  id: string;
-  user_id: string;
-  flow_id: string;
-  domain_id: string;
-  submission_id: string;
-  awarded_at: string;
-  flows?: { title: string } | null;
-  domains?: { name: string; slug: string } | null;
-}
-
-export interface Job {
-  id: string;
-  recruiter_id: string;
-  title: string;
-  company: string;
-  location: string;
-  employment_type: string;
-  required_skills: string[];
-  salary_range: string;
-  description: string;
-  status: "open" | "closed";
-  created_at: string;
-}
-
-export type ApplicationStage =
-  | "applied"
-  | "shortlisted"
-  | "interview"
-  | "offered"
-  | "hired"
-  | "rejected";
-
-export interface Application {
-  id: string;
-  job_id: string;
-  candidate_id: string;
-  stage: ApplicationStage;
-  private_note: string;
-  updated_at: string;
-  jobs?: Job;
-  profiles?: Pick<Profile, "id" | "full_name" | "username" | "email" | "github_url"> | null;
 }
 
 export interface NotificationItem {
@@ -172,10 +36,33 @@ export interface NotificationItem {
   user_id: string;
   title: string;
   body: string;
-  link: string;
+  target_url: string;
   is_read: boolean;
   created_at: string;
 }
+
+export const TAG_CATEGORIES: { category: string; tags: string[] }[] = [
+  {
+    category: "Frontend",
+    tags: ["HTML/CSS", "JavaScript", "TypeScript", "React", "Responsive UI", "Tailwind CSS"],
+  },
+  {
+    category: "Backend",
+    tags: ["REST API", "PostgreSQL", "Auth", "Node.js", "Supabase"],
+  },
+  {
+    category: "UI/UX",
+    tags: ["Figma", "Auto-Layout", "Wireframing", "Design System", "Visual Hierarchy"],
+  },
+  {
+    category: "Cloud",
+    tags: ["AWS S3", "Azure", "Migration", "Docker", "CI/CD"],
+  },
+  {
+    category: "Tools",
+    tags: ["Git", "Postman", "Testing"],
+  },
+];
 
 export function roleHomePath(role: UserRole): string {
   switch (role) {
@@ -183,9 +70,18 @@ export function roleHomePath(role: UserRole): string {
       return "/expert";
     case "recruiter":
       return "/recruiter";
-    case "admin":
-      return "/admin";
     default:
       return "/candidate";
+  }
+}
+
+export function roleLabel(role: UserRole): string {
+  switch (role) {
+    case "expert":
+      return "Validator";
+    case "recruiter":
+      return "Recruiter";
+    default:
+      return "Candidate";
   }
 }

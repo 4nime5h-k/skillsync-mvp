@@ -34,8 +34,7 @@ export async function proxy(request: NextRequest) {
   const isPortal =
     pathname.startsWith("/candidate") ||
     pathname.startsWith("/expert") ||
-    pathname.startsWith("/recruiter") ||
-    pathname.startsWith("/admin");
+    pathname.startsWith("/recruiter");
 
   if (isPortal && !user) {
     const loginUrl = request.nextUrl.clone();

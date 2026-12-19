@@ -22,7 +22,7 @@ export default function LoginPage() {
     setError(null);
 
     if (!configured) {
-      setError("Supabase is not configured yet. Add your keys to .env.local first.");
+      setError("Supabase environment variables are missing.");
       return;
     }
 
@@ -42,19 +42,12 @@ export default function LoginPage() {
 
       const { data: profile, error: profError } = await supabase
         .from("profiles")
-        .select("role, is_active")
+        .select("role")
         .eq("id", data.user.id)
         .single();
 
       if (profError || !profile) {
-        setError("Profile not found. Make sure supabase/schema.sql has been run.");
-        setLoading(false);
-        return;
-      }
-
-      if (!profile.is_active) {
-        await supabase.auth.signOut();
-        setError("This account has been deactivated by an Admin.");
+        setError("Profile not found. Ensure supabase/schema.sql has been executed.");
         setLoading(false);
         return;
       }
@@ -69,33 +62,29 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--text)]">
-      <header className="flex h-16 items-center justify-between border-b border-[var(--border)] px-4 sm:px-6">
+      <header className="flex h-14 items-center justify-between border-b border-[var(--border)] px-4 sm:px-6">
         <SkillSyncLogo href="/" />
         <ThemeToggle />
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 py-12">
-        <div className="w-full max-w-sm space-y-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-lg">
+        <div className="w-full max-w-sm space-y-6 rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] p-6">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">Sign in to SkillSync</h1>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              You&apos;ll be routed automatically to your Candidate, Expert, Recruiter, or Admin portal.
+            <h1 className="text-[20px] font-semibold tracking-[-0.015em]">Sign in to SkillSync</h1>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+              Routes automatically to your Candidate, Validator, or Recruiter workspace.
             </p>
           </div>
 
           {!configured && (
-            <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-400">
+            <div className="flex items-start gap-2 rounded-[6px] border border-[#F0BF00]/30 bg-[#F0BF00]/10 p-3 text-[12px] text-[#F0BF00]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                Add <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-                <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in{" "}
-                <code className="font-mono">.env.local</code>.
-              </span>
+              <span>Add your Supabase URL and Anon Key in environment variables.</span>
             </div>
           )}
 
           {error && (
-            <div className="flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
+            <div className="flex items-start gap-2 rounded-[6px] border border-[#EB5757]/30 bg-[#EB5757]/10 p-3 text-[12px] text-[#EB5757]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -103,40 +92,44 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium">Email</label>
+              <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                Email
+              </label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="candidate@skillsync.test"
-                className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none focus:border-[var(--accent)]"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium">Password</label>
+              <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                Password
+              </label>
               <input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none focus:border-[var(--accent)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[var(--accent)] text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50"
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] text-[13px] font-medium text-[var(--btn-primary-fg)] transition hover:opacity-90 disabled:opacity-50"
             >
               {loading ? "Signing in..." : "Sign in"}
-              {!loading && <ArrowRight className="h-4 w-4" />}
+              {!loading && <ArrowRight className="h-3.5 w-3.5" />}
             </button>
           </form>
 
-          <p className="text-center text-xs text-[var(--text-muted)]">
+          <p className="text-center text-[12px] text-[var(--text-muted)]">
             New to SkillSync?{" "}
             <Link href="/signup" className="font-medium text-[var(--accent)] hover:underline">
               Create an account

@@ -3,32 +3,47 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
+/* Light Mode — Attio-Inspired */
 :root {
-  --bg: #ffffff;
-  --bg-subtle: #fafafa;
-  --surface: #ffffff;
-  --surface-muted: #f4f4f5;
-  --border: #e4e4e7;
-  --text: #09090b;
-  --text-muted: #52525b;
-  --accent: #4f46e5;
-  --accent-fg: #ffffff;
+  --bg: #FFFFFF;
+  --surface: #FAFAFB;
+  --surface-elevated: #FFFFFF;
+  --surface-hover: #E4E7EC;
+  --border: #E4E7EC;
+  --border-strong: #CBD5E1;
+  --text: #1C1D1F;
+  --text-secondary: #2E3238;
+  --text-muted: #505967;
+  --text-faint: #64748B;
+  --btn-primary-bg: #202124;
+  --btn-primary-fg: #FFFFFF;
+  --accent: #266DF0;
+
+  --status-green: #27A644;
+  --status-amber: #F0BF00;
+  --status-red: #EB5757;
+  --status-indigo: #5E6AD2;
 }
 
+/* Dark Mode (Default) — Linear-Inspired */
 .dark {
-  --bg: #09090b;
-  --bg-subtle: #0c0c0f;
-  --surface: #111113;
-  --surface-muted: #18181b;
-  --border: #27272a;
-  --text: #fafafa;
-  --text-muted: #a1a1aa;
-  --accent: #6366f1;
-  --accent-fg: #ffffff;
+  --bg: #08090A;
+  --surface: #101112;
+  --surface-elevated: #16181A;
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #F7F8F8;
+  --text-secondary: #D0D6E0;
+  --text-muted: #8A8F98;
+  --text-faint: #62666D;
+  --btn-primary-bg: #E5E5E6;
+  --btn-primary-fg: #08090A;
+  --accent: #5E6AD2;
 }
 
 html {
@@ -39,4 +54,7 @@ body {
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }

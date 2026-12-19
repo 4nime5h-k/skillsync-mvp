@@ -18,11 +18,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>("dark");
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("skillsync-theme") as Theme | null;
-    const initial: Theme = saved === "light" || saved === "dark" ? saved : "dark";
-    setTheme(initial);
-    document.documentElement.classList.toggle("dark", initial === "dark");
-  }, []);
+    const saved = window.localStorage.getItem("skillsync-theme");
+    const target: Theme = saved === "light" || saved === "dark" ? saved : "dark";
+    document.documentElement.classList.toggle("dark", target === "dark");
+    if (target !== theme) {
+      queueMicrotask(() => setTheme(target));
+    }
+  }, [theme]);
 
   const toggleTheme = () => {
     setTheme((prev) => {
