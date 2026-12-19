@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ExternalLink, RotateCcw, Star, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { awardCreditsAndStreak } from "@/lib/credits";
 
 interface SubmissionItem {
   id: string;
@@ -123,6 +124,14 @@ export default function ExpertReviewsPage() {
         .update({ status: "completed" })
         .eq("user_id", selected.user_id)
         .eq("flow_id", selected.flow_id);
+
+      await awardCreditsAndStreak(
+        supabase,
+        selected.user_id,
+        100,
+        `Verified Badge Earned: ${selected.flows.badge_name}`,
+        "verification"
+      );
 
       await supabase.from("notifications").insert({
         user_id: selected.user_id,

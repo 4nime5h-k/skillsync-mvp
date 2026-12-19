@@ -6,6 +6,17 @@
 -- ============================================================================
 alter table public.profiles add column if not exists target_track text;
 alter table public.profiles add column if not exists credits integer not null default 0;
+alter table public.profiles add column if not exists streak_days integer not null default 0;
+alter table public.profiles add column if not exists last_active_date date;
+alter table public.profiles add column if not exists banner_url text not null default '';
+alter table public.profiles add column if not exists headline text not null default '';
+alter table public.profiles add column if not exists location text not null default '';
+alter table public.profiles add column if not exists linkedin_url text not null default '';
+alter table public.profiles add column if not exists website_url text not null default '';
+alter table public.profiles add column if not exists custom_links jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists external_certs jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists custom_sections jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists settings_json jsonb not null default '{"email_notifications":true,"public_profile":true,"show_on_leaderboard":true}'::jsonb;
 
 alter table public.flows add column if not exists track text not null default 'Frontend Development';
 alter table public.flows add column if not exists sub_skill text not null default 'General';
@@ -49,10 +60,138 @@ create table if not exists public.open_project_submissions (
   submission_url text not null,
   explanation text not null,
   tags text[] not null default '{}',
+  status text not null default 'submitted',
   credits_awarded integer not null default 0,
   created_at timestamptz not null default now(),
   unique (user_id, project_id)
 );
+
+alter table public.open_project_submissions add column if not exists status text not null default 'submitted';
+
+create table if not exists public.credit_transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  amount integer not null,
+  reason text not null,
+  category text not null default 'activity',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.communities (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  name text not null,
+  description text not null default '',
+  track text not null default 'General',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.community_posts (
+  id uuid primary key default gen_random_uuid(),
+  community_id uuid not null references public.communities(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  body text not null default '',
+  post_type text not null default 'discussion' check (post_type in ('showcase', 'discussion', 'question', 'hiring_spotlight')),
+  link_url text not null default '',
+  tags text[] not null default '{}',
+  upvotes_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.community_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.community_posts(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.community_upvotes (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.community_posts(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique(post_id, user_id)
+);
+
+alter table public.credit_transactions enable row level security;
+alter table public.communities enable row level security;
+alter table public.community_posts enable row level security;
+alter table public.community_comments enable row level security;
+alter table public.community_upvotes enable row level security;
+
+do $$ begin
+  create policy "Users read own credit transactions" on public.credit_transactions for select using (auth.uid() = user_id);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Authenticated users insert credit transactions" on public.credit_transactions for insert with check (auth.uid() is not null);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Communities readable by everyone" on public.communities for select using (true);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Community posts readable by everyone" on public.community_posts for select using (true);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Authenticated users manage community posts" on public.community_posts for all using (auth.uid() is not null);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Community comments readable by everyone" on public.community_comments for select using (true);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Authenticated users manage community comments" on public.community_comments for all using (auth.uid() is not null);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Community upvotes readable by everyone" on public.community_upvotes for select using (true);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Users manage own upvotes" on public.community_upvotes for all using (auth.uid() = user_id);
+exception when duplicate_object then null; end $$;
+
+grant select, insert on public.credit_transactions to authenticated;
+grant select on public.communities, public.community_posts, public.community_comments, public.community_upvotes to anon, authenticated;
+grant insert, update, delete on public.community_posts, public.community_comments, public.community_upvotes to authenticated;
+
+create or replace function public.award_user_credits(
+  target_user_id uuid,
+  pts integer,
+  reason_text text,
+  cat text default 'activity'
+) returns void as $$
+declare
+  today_d date := current_date;
+  prev_d date;
+  cur_streak integer;
+  next_streak integer;
+begin
+  select last_active_date, coalesce(streak_days, 0)
+    into prev_d, cur_streak
+    from public.profiles
+   where id = target_user_id;
+
+  if prev_d is null then
+    next_streak := 1;
+  elsif prev_d = today_d then
+    next_streak := greatest(cur_streak, 1);
+  elsif prev_d = (today_d - interval '1 day')::date then
+    next_streak := cur_streak + 1;
+  else
+    next_streak := 1;
+  end if;
+
+  update public.profiles
+     set credits = coalesce(credits, 0) + pts,
+         streak_days = next_streak,
+         last_active_date = today_d
+   where id = target_user_id;
+
+  insert into public.credit_transactions (user_id, amount, reason, category)
+  values (target_user_id, pts, reason_text, cat);
+end;
+$$ language plpgsql security definer;
+
+grant execute on function public.award_user_credits(uuid, integer, text, text) to authenticated;
 
 alter table public.open_projects enable row level security;
 alter table public.open_project_submissions enable row level security;
@@ -1646,4 +1785,20 @@ insert into public.jobs (id, title, company, location, employment_type, salary_r
   ('60000000-0000-0000-0000-000000000010', 'Junior AI / ML Engineer', 'VectorWorks AI', 'Remote', 'Full-time', '$95k - $120k', 'Build leakage-free ML pipelines, Pandas ETL, and RAG document assistants.', array['ML Builder', 'AI Engineer Verified'], array['Python', 'Pandas', 'RAG', 'LLMs'], 'open'),
   ('60000000-0000-0000-0000-000000000011', 'Android Kotlin Developer', 'PocketApps', 'Remote', 'Full-time', '$80k - $105k', 'Build offline-first Jetpack Compose apps with Room DB and ViewModel StateFlow.', array['Android Ready', 'Compose Verified'], array['Kotlin', 'Jetpack Compose', 'Android'], 'open'),
   ('60000000-0000-0000-0000-000000000012', 'QA & Test Automation Engineer', 'Northstar Labs', 'Hybrid', 'Full-time', '$75k - $95k', 'Design unit, integration, and Playwright E2E suites integrated into CI.', array['Software Dev Ready'], array['Testing', 'Playwright', 'TypeScript', 'Git'], 'open')
+on conflict (id) do nothing;
+
+-- ============================================================================
+-- 7. 10 REDDIT-STYLE DOMAIN COMMUNITIES (c/uiux, c/frontend, etc.)
+-- ============================================================================
+insert into public.communities (id, slug, name, description, track) values
+  ('80000000-0000-0000-0000-000000000001', 'uiux', 'c/uiux', 'Figma, Auto-Layout, Design Systems, WCAG accessibility, and design critiques.', 'UX Design'),
+  ('80000000-0000-0000-0000-000000000002', 'frontend', 'c/frontend', 'HTML, CSS Grid, TypeScript, React, Next.js, and frontend engineering showcases.', 'Frontend Development'),
+  ('80000000-0000-0000-0000-000000000003', 'backend', 'c/backend', 'REST APIs, PostgreSQL indexing, auth, and distributed backend builds.', 'Backend Development'),
+  ('80000000-0000-0000-0000-000000000004', 'cybersecurity', 'c/cybersecurity', 'AppSec, OWASP Top 10, Linux hardening, threat modeling, and CTF writeups.', 'Cybersecurity'),
+  ('80000000-0000-0000-0000-000000000005', 'cloud', 'c/cloud', 'AWS, Docker, Kubernetes, Terraform, and CI/CD pipeline discussions.', 'DevOps & Cloud'),
+  ('80000000-0000-0000-0000-000000000006', 'ai-ml', 'c/ai-ml', 'Python, Pandas, ML evaluation, RAG pipelines, and AI engineering.', 'AI Engineer'),
+  ('80000000-0000-0000-0000-000000000007', 'system-design', 'c/system-design', 'Caching, rate limiting, queues, and large-scale architecture breakdowns.', 'System Design'),
+  ('80000000-0000-0000-0000-000000000008', 'mobile', 'c/mobile', 'Kotlin, Jetpack Compose, offline-first Android, and mobile engineering.', 'Android Development'),
+  ('80000000-0000-0000-0000-000000000009', 'qa-testing', 'c/qa-testing', 'Playwright E2E, Vitest, testing strategy, and clean code reviews.', 'QA & Testing'),
+  ('80000000-0000-0000-0000-000000000010', 'hiring-showcase', 'c/hiring-showcase', 'Top verified builds, recruiter spotlights, and expert endorsements.', 'Full Stack Development')
 on conflict (id) do nothing;

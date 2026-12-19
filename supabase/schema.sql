@@ -19,6 +19,17 @@ create table if not exists public.profiles (
   domain_tags text[] not null default '{}',
   target_track text,
   credits integer not null default 0,
+  streak_days integer not null default 0,
+  last_active_date date,
+  banner_url text not null default '',
+  headline text not null default '',
+  location text not null default '',
+  linkedin_url text not null default '',
+  website_url text not null default '',
+  custom_links jsonb not null default '[]'::jsonb,
+  external_certs jsonb not null default '[]'::jsonb,
+  custom_sections jsonb not null default '[]'::jsonb,
+  settings_json jsonb not null default '{"email_notifications":true,"public_profile":true,"show_on_leaderboard":true}'::jsonb,
   tour_completed boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -387,6 +398,112 @@ create policy "Recipients mark messages read" on public.messages for update usin
 
 create policy "Open projects readable by everyone" on public.open_projects for select using (true);
 create policy "Users manage own open project submissions" on public.open_project_submissions for all using (auth.uid() = user_id);
+
+-- ============================================================================
+-- 11. CREDIT TRANSACTIONS & STREAKS + REDDIT-STYLE COMMUNITIES
+-- ============================================================================
+create table if not exists public.credit_transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  amount integer not null,
+  reason text not null,
+  category text not null default 'activity',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.communities (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  name text not null,
+  description text not null default '',
+  track text not null default 'General',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.community_posts (
+  id uuid primary key default gen_random_uuid(),
+  community_id uuid not null references public.communities(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  body text not null default '',
+  post_type text not null default 'discussion' check (post_type in ('showcase', 'discussion', 'question', 'hiring_spotlight')),
+  link_url text not null default '',
+  tags text[] not null default '{}',
+  upvotes_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.community_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.community_posts(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.community_upvotes (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.community_posts(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique(post_id, user_id)
+);
+
+alter table public.credit_transactions enable row level security;
+alter table public.communities enable row level security;
+alter table public.community_posts enable row level security;
+alter table public.community_comments enable row level security;
+alter table public.community_upvotes enable row level security;
+
+create policy "Users read own credit transactions" on public.credit_transactions for select using (auth.uid() = user_id);
+create policy "Authenticated users insert credit transactions" on public.credit_transactions for insert with check (auth.uid() is not null);
+create policy "Communities readable by everyone" on public.communities for select using (true);
+create policy "Community posts readable by everyone" on public.community_posts for select using (true);
+create policy "Authenticated users manage community posts" on public.community_posts for all using (auth.uid() is not null);
+create policy "Community comments readable by everyone" on public.community_comments for select using (true);
+create policy "Authenticated users manage community comments" on public.community_comments for all using (auth.uid() is not null);
+create policy "Community upvotes readable by everyone" on public.community_upvotes for select using (true);
+create policy "Users manage own upvotes" on public.community_upvotes for all using (auth.uid() = user_id);
+
+create or replace function public.award_user_credits(
+  target_user_id uuid,
+  pts integer,
+  reason_text text,
+  cat text default 'activity'
+) returns void as $$
+declare
+  today_d date := current_date;
+  prev_d date;
+  cur_streak integer;
+  next_streak integer;
+begin
+  select last_active_date, coalesce(streak_days, 0)
+    into prev_d, cur_streak
+    from public.profiles
+   where id = target_user_id;
+
+  if prev_d is null then
+    next_streak := 1;
+  elsif prev_d = today_d then
+    next_streak := greatest(cur_streak, 1);
+  elsif prev_d = (today_d - interval '1 day')::date then
+    next_streak := cur_streak + 1;
+  else
+    next_streak := 1;
+  end if;
+
+  update public.profiles
+     set credits = coalesce(credits, 0) + pts,
+         streak_days = next_streak,
+         last_active_date = today_d
+   where id = target_user_id;
+
+  insert into public.credit_transactions (user_id, amount, reason, category)
+  values (target_user_id, pts, reason_text, cat);
+end;
+$$ language plpgsql security definer;
+
+grant execute on function public.award_user_credits(uuid, integer, text, text) to authenticated;
 
 -- ============================================================================
 -- 10. GRANTS

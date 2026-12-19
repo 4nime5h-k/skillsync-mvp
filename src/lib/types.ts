@@ -2,6 +2,30 @@ export type UserRole = "candidate" | "expert" | "recruiter";
 export type SkillLevel = "beginner" | "intermediate" | "advanced";
 export type SubmissionLinkType = "figma" | "github" | "url";
 
+export interface CustomLinkItem {
+  label: string;
+  url: string;
+}
+
+export interface ExternalCertItem {
+  title: string;
+  issuer: string;
+  date: string;
+  url: string;
+  image_url: string;
+}
+
+export interface CustomSectionItem {
+  title: string;
+  content: string;
+}
+
+export interface ProfileSettings {
+  email_notifications: boolean;
+  public_profile: boolean;
+  show_on_leaderboard: boolean;
+}
+
 export interface Profile {
   id: string;
   email: string;
@@ -15,6 +39,17 @@ export interface Profile {
   domain_tags: string[];
   target_track: string | null;
   credits?: number;
+  streak_days?: number;
+  last_active_date?: string | null;
+  banner_url?: string;
+  headline?: string;
+  location?: string;
+  linkedin_url?: string;
+  website_url?: string;
+  custom_links?: CustomLinkItem[];
+  external_certs?: ExternalCertItem[];
+  custom_sections?: CustomSectionItem[];
+  settings_json?: ProfileSettings;
   tour_completed: boolean;
   created_at: string;
 }

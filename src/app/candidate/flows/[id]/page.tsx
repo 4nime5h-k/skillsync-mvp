@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Lock, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { awardCreditsAndStreak } from "@/lib/credits";
 import { Flow } from "@/lib/types";
 
 interface FlowStepRow {
@@ -164,13 +165,13 @@ export default function FlowWorkspacePage() {
     );
 
     if (!alreadyDone) {
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("credits")
-        .eq("id", user.id)
-        .single();
-      const nextCredits = (prof?.credits ?? 0) + 10;
-      await supabase.from("profiles").update({ credits: nextCredits }).eq("id", user.id);
+      await awardCreditsAndStreak(
+        supabase,
+        user.id,
+        10,
+        `Passed step quiz in ${flow?.title || "Flow"}`,
+        "step_quiz"
+      );
       router.refresh();
     }
 
@@ -212,6 +213,17 @@ export default function FlowWorkspacePage() {
       },
       { onConflict: "user_id,flow_id" }
     );
+
+    if (passed && !mcqPassed) {
+      await awardCreditsAndStreak(
+        supabase,
+        user.id,
+        25,
+        `Passed ${flow.pass_threshold}% Final Gate: ${flow.title}`,
+        "flow_gate"
+      );
+      router.refresh();
+    }
 
     setMcqScore(pct);
     setMcqPassed(passed);

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Coins, ExternalLink, Layers, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { awardCreditsAndStreak } from "@/lib/credits";
 import { OpenProject } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 
@@ -96,13 +97,13 @@ export default function OpenProjectsPage() {
     }
 
     if (!alreadySubmitted) {
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("credits")
-        .eq("id", user.id)
-        .single();
-      const nextCredits = (prof?.credits ?? 0) + selectedProject.credits_reward;
-      await supabase.from("profiles").update({ credits: nextCredits }).eq("id", user.id);
+      await awardCreditsAndStreak(
+        supabase,
+        user.id,
+        selectedProject.credits_reward,
+        `Completed Open Project: ${selectedProject.title}`,
+        "open_project"
+      );
       router.refresh();
     }
 

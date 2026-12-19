@@ -12,9 +12,9 @@ import {
   Coins,
   Compass,
   FileCheck2,
+  Flame,
   FolderGit2,
   GitBranch,
-  HelpCircle,
   Home,
   Layers,
   LayoutDashboard,
@@ -24,7 +24,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Settings,
   User,
+  Users,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -39,6 +41,8 @@ type NavIconName =
   | "browse"
   | "projects"
   | "openProjects"
+  | "credits"
+  | "community"
   | "jobs"
   | "messages"
   | "credentials"
@@ -47,7 +51,8 @@ type NavIconName =
   | "overview"
   | "pipeline"
   | "search"
-  | "company";
+  | "company"
+  | "settings";
 
 interface NavItem {
   label: string;
@@ -61,6 +66,8 @@ const ICONS: Record<NavIconName, React.ComponentType<{ className?: string }>> = 
   browse: Compass,
   projects: FolderGit2,
   openProjects: Layers,
+  credits: Coins,
+  community: Users,
   jobs: Briefcase,
   messages: MessageSquare,
   credentials: Award,
@@ -70,6 +77,7 @@ const ICONS: Record<NavIconName, React.ComponentType<{ className?: string }>> = 
   pipeline: LayoutDashboard,
   search: Search,
   company: Building2,
+  settings: Settings,
 };
 
 const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
@@ -79,6 +87,8 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Browse Flows", href: "/candidate/browse", icon: "browse" },
     { label: "Projects", href: "/candidate/projects", icon: "projects" },
     { label: "Open Projects", href: "/candidate/open-projects", icon: "openProjects" },
+    { label: "Credits", href: "/candidate/credits", icon: "credits" },
+    { label: "Community", href: "/candidate/community", icon: "community" },
     { label: "Jobs", href: "/candidate/jobs", icon: "jobs" },
     { label: "Messages", href: "/candidate/messages", icon: "messages" },
     { label: "Credentials", href: "/candidate/credentials", icon: "credentials" },
@@ -88,6 +98,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Home", href: "/expert", icon: "home" },
     { label: "Review Queue", href: "/expert/reviews", icon: "reviews" },
     { label: "My Flows", href: "/expert/flows", icon: "flows" },
+    { label: "Community", href: "/expert/community", icon: "community" },
     { label: "Messages", href: "/expert/messages", icon: "messages" },
     { label: "Profile", href: "/expert/profile", icon: "profile" },
   ],
@@ -96,6 +107,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Jobs", href: "/recruiter/jobs", icon: "jobs" },
     { label: "Pipeline", href: "/recruiter/pipeline", icon: "pipeline" },
     { label: "Talent Search", href: "/recruiter/talent", icon: "search" },
+    { label: "Community", href: "/recruiter/community", icon: "community" },
     { label: "Messages", href: "/recruiter/messages", icon: "messages" },
     { label: "Company Profile", href: "/recruiter/profile", icon: "company" },
   ],
@@ -123,7 +135,6 @@ export function PortalShell({
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [tourOpen, setTourOpen] = useState(!profile.tour_completed);
-  const [switchingRole, setSwitchingRole] = useState(false);
 
   const navItems = NAV_BY_ROLE[profile.role] || NAV_BY_ROLE.candidate;
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -174,16 +185,6 @@ export function PortalShell({
     }
   };
 
-  const handleSwitchRole = async (nextRole: UserRole) => {
-    if (nextRole === profile.role || switchingRole) return;
-    setSwitchingRole(true);
-    const supabase = createClient();
-    await supabase.from("profiles").update({ role: nextRole }).eq("id", profile.id);
-    router.push(roleHomePath(nextRole));
-    router.refresh();
-    setSwitchingRole(false);
-  };
-
   const handleSignOut = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -200,15 +201,15 @@ export function PortalShell({
 
   return (
     <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      {/* Left Sidebar (240px fixed, collapsible to 64px) */}
+      {/* Left Sidebar (240px fixed, collapsible to 64px, fit to screen) */}
       <aside
-        className={`hidden shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--surface)] transition-all duration-150 md:flex ${
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] transition-all duration-150 md:flex ${
           collapsed ? "w-16" : "w-[240px]"
         }`}
       >
-        <div>
+        <div className="flex min-h-0 flex-1 flex-col">
           {/* Top Brand + Role Badge */}
-          <div className="flex h-14 items-center justify-between border-b border-[var(--border)] px-3">
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border)] px-3">
             {!collapsed && (
               <div className="flex items-center gap-2">
                 <SkillSyncLogo href={roleHomePath(profile.role)} />
@@ -232,7 +233,7 @@ export function PortalShell({
           </div>
 
           {/* Nav Links */}
-          <nav className="space-y-0.5 p-2">
+          <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
             {navItems.map((item) => {
               const Icon = ICONS[item.icon];
               const active =
@@ -258,52 +259,31 @@ export function PortalShell({
           </nav>
         </div>
 
-        {/* Bottom Controls: Role Switcher, Theme Toggle, Replay Tour, Sign Out */}
-        <div className="space-y-2 border-t border-[var(--border)] p-2.5">
-          {!collapsed && (
-            <div className="space-y-1">
-              <p className="px-1 text-[11px] font-medium text-[var(--text-faint)]">
-                Switch Role (Test Mode)
-              </p>
-              <div className="grid grid-cols-3 gap-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-0.5">
-                {(["candidate", "expert", "recruiter"] as UserRole[]).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    disabled={switchingRole}
-                    onClick={() => handleSwitchRole(r)}
-                    className={`rounded-[4px] py-1 text-[11px] font-medium transition ${
-                      profile.role === r
-                        ? "bg-[var(--surface-hover)] text-[var(--text)]"
-                        : "text-[var(--text-muted)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {roleLabel(r)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+        {/* Bottom Controls: Settings, Theme Toggle, Sign Out */}
+        <div className="shrink-0 space-y-1.5 border-t border-[var(--border)] p-2">
+          <Link
+            href={`/${profile.role}/settings`}
+            title={collapsed ? "Settings" : undefined}
+            className={`flex h-8 items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] font-medium transition ${
+              pathname === `/${profile.role}/settings`
+                ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-secondary)]"
+            } ${collapsed ? "justify-center px-0" : ""}`}
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>Settings</span>}
+          </Link>
 
-          <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between"} pt-1`}>
+          <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between px-1"} pt-0.5`}>
             <ThemeToggle />
-            {!collapsed && (
-              <button
-                type="button"
-                onClick={() => setTourOpen(true)}
-                className="inline-flex h-8 items-center gap-1 rounded-[6px] px-2 text-[12px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
-              >
-                <HelpCircle className="h-3.5 w-3.5" />
-                Replay Tour
-              </button>
-            )}
             <button
               type="button"
               onClick={handleSignOut}
               title="Sign out"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-3.5 w-3.5" />
+              {!collapsed && <span>Sign out</span>}
             </button>
           </div>
         </div>
@@ -343,37 +323,15 @@ export function PortalShell({
               </nav>
             </div>
             <div className="space-y-2 border-t border-[var(--border)] pt-3">
-              <div className="grid grid-cols-3 gap-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-0.5">
-                {(["candidate", "expert", "recruiter"] as UserRole[]).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      setMobileNav(false);
-                      handleSwitchRole(r);
-                    }}
-                    className={`rounded-[4px] py-1 text-[11px] font-medium ${
-                      profile.role === r
-                        ? "bg-[var(--surface-hover)] text-[var(--text)]"
-                        : "text-[var(--text-muted)]"
-                    }`}
-                  >
-                    {roleLabel(r)}
-                  </button>
-                ))}
-              </div>
               <div className="flex items-center justify-between">
                 <ThemeToggle />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileNav(false);
-                    setTourOpen(true);
-                  }}
+                <Link
+                  href={`/${profile.role}/settings`}
+                  onClick={() => setMobileNav(false)}
                   className="text-[12px] text-[var(--text-muted)]"
                 >
-                  Replay Tour
-                </button>
+                  Settings
+                </Link>
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -408,10 +366,17 @@ export function PortalShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <span
+              title="Daily learning streak"
+              className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[11px] font-medium text-[var(--text)]"
+            >
+              <Flame className="h-3.5 w-3.5 text-[#F97316]" />
+              <span>{profile.streak_days ?? 0}d</span>
+            </span>
             <Link
-              href={profile.role === "candidate" ? "/candidate/open-projects" : roleHomePath(profile.role)}
-              title="SkillSync Credit Score — earn credits by passing step quizzes, open projects & verified badges"
+              href={profile.role === "candidate" ? "/candidate/credits" : roleHomePath(profile.role)}
+              title="SkillSync Credit Score — earn credits from flows, step checks, open projects & verified badges"
               className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
             >
               <Coins className="h-3.5 w-3.5 text-[#10B981]" />
