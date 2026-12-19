@@ -1,0 +1,382 @@
+"use client";
+
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { AlertCircle, CheckCircle2, Edit3, ExternalLink, Lock } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { validateSubmissionGate } from "@/lib/matching";
+import { TagPicker } from "@/components/tag-picker";
+import { Flow } from "@/lib/types";
+
+interface EnrollmentWithFlow {
+  id: string;
+  flow_id: string;
+  mcq_passed: boolean;
+  flows: Flow;
+}
+
+interface SubmissionRow {
+  id: string;
+  flow_id: string;
+  submission_url: string;
+  explanation: string;
+  tags: string[];
+  match_score: number;
+  status: string;
+  feedback: string;
+  is_referred: boolean;
+  updated_at: string;
+  flows: { title: string; badge_name: string; required_tags: string[] } | null;
+}
+
+const STATUS_STYLE: Record<string, string> = {
+  in_review: "bg-[#F0BF00]/15 text-[#F0BF00]",
+  changes_requested: "bg-[#F0BF00]/15 text-[#F0BF00]",
+  needs_fixes: "bg-[#EB5757]/15 text-[#EB5757]",
+  approved: "bg-[#27A644]/15 text-[#27A644]",
+  rejected: "bg-[#EB5757]/15 text-[#EB5757]",
+};
+
+function ProjectsInner() {
+  const searchParams = useSearchParams();
+  const initialFlow = searchParams.get("flow") || "";
+
+  const [enrollments, setEnrollments] = useState<EnrollmentWithFlow[]>([]);
+  const [submissions, setSubmissions] = useState<SubmissionRow[]>([]);
+  const [flowId, setFlowId] = useState(initialFlow);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [url, setUrl] = useState("");
+  const [explanation, setExplanation] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [gateErrors, setGateErrors] = useState<string[]>([]);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const [{ data: enrs }, { data: subs }] = await Promise.all([
+      supabase.from("enrollments").select("id, flow_id, mcq_passed, flows(*)").eq("user_id", user.id),
+      supabase
+        .from("submissions")
+        .select("*, flows(title, badge_name, required_tags)")
+        .eq("user_id", user.id)
+        .order("updated_at", { ascending: false }),
+    ]);
+
+    const enrList = (enrs as unknown as EnrollmentWithFlow[]) || [];
+    setEnrollments(enrList);
+    setSubmissions((subs as unknown as SubmissionRow[]) || []);
+
+    if (!flowId) {
+      const unlocked = enrList.find((e) => e.mcq_passed);
+      if (unlocked) setFlowId(unlocked.flow_id);
+      else if (enrList[0]) setFlowId(enrList[0].flow_id);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void load();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const selectedEnrollment = enrollments.find((e) => e.flow_id === flowId);
+  const selectedFlow = selectedEnrollment?.flows;
+  const unlockedForSubmit = Boolean(selectedEnrollment?.mcq_passed);
+
+  const linkPlaceholder =
+    selectedFlow?.submission_link_type === "figma"
+      ? "https://www.figma.com/file/..."
+      : selectedFlow?.submission_link_type === "github"
+      ? "https://github.com/username/project"
+      : "https://your-live-deployment.com";
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFlow || !unlockedForSubmit) return;
+
+    setGateErrors([]);
+    setSuccessMsg(null);
+
+    const gate = validateSubmissionGate({
+      url,
+      explanation,
+      submittedTags: tags,
+      requiredTags: selectedFlow.required_tags || [],
+    });
+
+    if (!gate.passed) {
+      setGateErrors(gate.reasons);
+      return;
+    }
+
+    setSaving(true);
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
+
+    if (editingId) {
+      await supabase
+        .from("submissions")
+        .update({
+          submission_url: url.trim(),
+          explanation: explanation.trim(),
+          tags,
+          match_score: gate.matchScore,
+          status: "in_review",
+        })
+        .eq("id", editingId);
+    } else {
+      await supabase.from("submissions").insert({
+        user_id: user.id,
+        flow_id: selectedFlow.id,
+        submission_url: url.trim(),
+        explanation: explanation.trim(),
+        tags,
+        match_score: gate.matchScore,
+        status: "in_review",
+      });
+    }
+
+    setEditingId(null);
+    setUrl("");
+    setExplanation("");
+    setTags([]);
+    setSaving(false);
+    setSuccessMsg(
+      `Passed Keyword/Tag Filter (${gate.matchScore}% match)! Your submission is now in the Expert Validator Review Queue.`
+    );
+    await load();
+  };
+
+  const startEdit = (sub: SubmissionRow) => {
+    setEditingId(sub.id);
+    setFlowId(sub.flow_id);
+    setUrl(sub.submission_url);
+    setExplanation(sub.explanation);
+    setTags(sub.tags || []);
+    setGateErrors([]);
+    setSuccessMsg(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading submissions...</p>;
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Project Submissions</h1>
+        <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+          Submissions pass our deterministic Keyword/Tag Filter (50%+ match, valid URL, written explanation) before reaching Expert Validators.
+        </p>
+      </div>
+
+      {/* Submission Form */}
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold">
+            {editingId ? "Edit & Resubmit Project" : "Submit Flow Project"}
+          </h2>
+          {editingId && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(null);
+                setUrl("");
+                setExplanation("");
+                setTags([]);
+              }}
+              className="text-[12px] text-[var(--text-muted)] underline"
+            >
+              Cancel edit
+            </button>
+          )}
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Enrolled Flow
+          </label>
+          <select
+            disabled={Boolean(editingId)}
+            value={flowId}
+            onChange={(e) => setFlowId(e.target.value)}
+            className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+          >
+            {enrollments.length === 0 && <option value="">No enrolled flows yet</option>}
+            {enrollments.map((e) => (
+              <option key={e.flow_id} value={e.flow_id}>
+                {e.flows.title} {e.mcq_passed ? "✓ Gate Passed" : "(Locked — 80% MCQ Required)"}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {selectedFlow && !unlockedForSubmit && (
+          <div className="flex items-center justify-between gap-3 rounded-[8px] border border-[#F0BF00]/30 bg-[#F0BF00]/10 p-3 text-[12px] text-[#F0BF00]">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5" /> Pass the {selectedFlow.pass_threshold}% practical MCQ gate in this flow first.
+            </span>
+            <Link href={`/candidate/flows/${selectedFlow.id}`} className="underline">
+              Open Flow →
+            </Link>
+          </div>
+        )}
+
+        <div>
+          <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Submission Link ({selectedFlow?.submission_link_type?.toUpperCase() || "URL"})
+          </label>
+          <input
+            type="url"
+            required
+            disabled={!unlockedForSubmit}
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder={linkPlaceholder}
+            className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-[12px] outline-none focus:border-[var(--accent)] disabled:opacity-50"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Written Explanation (Architecture, Design Decisions &amp; Tradeoffs)
+          </label>
+          <textarea
+            required
+            rows={4}
+            disabled={!unlockedForSubmit}
+            value={explanation}
+            onChange={(e) => setExplanation(e.target.value)}
+            placeholder="Explain what you built, why you chose this layout/architecture, and what tradeoffs you made..."
+            className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[13px] outline-none focus:border-[var(--accent)] disabled:opacity-50"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Project Tags (Required for {selectedFlow?.title || "flow"}:{" "}
+            <span className="font-mono text-[var(--text-muted)]">
+              {(selectedFlow?.required_tags || []).join(", ") || "—"}
+            </span>
+            )
+          </label>
+          <TagPicker selected={tags} onChange={setTags} />
+        </div>
+
+        {gateErrors.length > 0 && (
+          <div className="space-y-1 rounded-[8px] border border-[#EB5757]/30 bg-[#EB5757]/10 p-3 text-[12px] text-[#EB5757]">
+            <p className="inline-flex items-center gap-1.5 font-semibold">
+              <AlertCircle className="h-3.5 w-3.5" /> Fix these items before entering Expert Queue:
+            </p>
+            <ul className="list-disc pl-5">
+              {gateErrors.map((err) => (
+                <li key={err}>{err}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {successMsg && (
+          <div className="flex items-center gap-2 rounded-[8px] border border-[#27A644]/30 bg-[#27A644]/10 p-3 text-[12px] text-[#27A644]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={!unlockedForSubmit || saving}
+          className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+        >
+          {saving ? "Checking & Submitting..." : editingId ? "Resubmit for Validation" : "Submit for Validation"}
+        </button>
+      </form>
+
+      {/* Submissions List */}
+      <div className="space-y-3">
+        <h2 className="text-[15px] font-medium">My Submissions ({submissions.length})</h2>
+        {submissions.map((sub) => (
+          <div
+            key={sub.id}
+            className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase ${
+                      STATUS_STYLE[sub.status] || "bg-[var(--bg)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {sub.status.replace("_", " ")}
+                  </span>
+                  <span className="rounded-[5px] border border-[var(--border)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                    {sub.match_score}% Tag Match
+                  </span>
+                  {sub.is_referred && (
+                    <span className="rounded-full bg-[#5E6AD2]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#5E6AD2]">
+                      ★ Expert Referred
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-2 text-[15px] font-semibold">{sub.flows?.title}</h3>
+              </div>
+
+              <div className="flex gap-2">
+                <a
+                  href={sub.submission_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] hover:bg-[var(--surface-hover)]"
+                >
+                  Open Link <ExternalLink className="h-3 w-3" />
+                </a>
+                {(sub.status === "changes_requested" || sub.status === "needs_fixes") && (
+                  <button
+                    type="button"
+                    onClick={() => startEdit(sub)}
+                    className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+                  >
+                    <Edit3 className="h-3 w-3" /> Edit &amp; Resubmit
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <p className="text-[13px] text-[var(--text-muted)]">{sub.explanation}</p>
+
+            {sub.feedback && (
+              <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[12px]">
+                <span className="font-medium text-[var(--text)]">Validator Feedback: </span>
+                <span className="text-[var(--text-muted)]">{sub.feedback}</span>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function CandidateProjectsPage() {
+  return (
+    <Suspense fallback={<p className="text-[13px] text-[var(--text-muted)]">Loading...</p>}>
+      <ProjectsInner />
+    </Suspense>
+  );
+}

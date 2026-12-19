@@ -1,20 +1,317 @@
+import Link from "next/link";
+import { AlertCircle, ArrowRight, CheckCircle2, Lock, Sparkles } from "lucide-react";
 import { requireRole } from "@/lib/auth";
-import { Phase1Dashboard } from "@/components/phase1-scaffold";
+import { createClient } from "@/lib/supabase/server";
+import { ActivityHeatmap } from "@/components/activity-heatmap";
 
 export default async function CandidateHomePage() {
   const { profile } = await requireRole(["candidate"]);
+  const supabase = await createClient();
+
+  const [
+    { data: attempts },
+    { data: enrollments },
+    { data: allSteps },
+    { data: stepProgress },
+    { data: submissions },
+    { data: badges },
+    { data: jobs },
+  ] = await Promise.all([
+    supabase
+      .from("screening_attempts")
+      .select("*")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false })
+      .limit(1),
+    supabase
+      .from("enrollments")
+      .select("*, flows(id, title, slug, badge_name)")
+      .eq("user_id", profile.id)
+      .eq("status", "active")
+      .order("created_at", { ascending: true }),
+    supabase.from("flow_steps").select("id, flow_id, step_order, title"),
+    supabase
+      .from("step_progress")
+      .select("flow_id, step_id, completed_at")
+      .eq("user_id", profile.id),
+    supabase
+      .from("submissions")
+      .select("id, updated_at")
+      .eq("user_id", profile.id),
+    supabase
+      .from("verified_badges")
+      .select("badge_name")
+      .eq("user_id", profile.id),
+    supabase.from("jobs").select("id, title, company, required_badges").eq("status", "open"),
+  ]);
+
+  const latestAttempt = attempts?.[0] || null;
+  const activeEnrollments = enrollments || [];
+  const completedStepIds = new Set((stepProgress || []).map((p) => p.step_id));
+  const earnedBadgeSet = new Set((badges || []).map((b) => b.badge_name));
+
+  const flowSummaries = activeEnrollments.map((enr) => {
+    const stepsForFlow = (allSteps || [])
+      .filter((s) => s.flow_id === enr.flow_id)
+      .sort((a, b) => a.step_order - b.step_order);
+    const doneCount = stepsForFlow.filter((s) => completedStepIds.has(s.id)).length;
+    const pct =
+      stepsForFlow.length > 0 ? Math.round((doneCount / stepsForFlow.length) * 100) : 0;
+    const nextStep =
+      stepsForFlow.find((s) => !completedStepIds.has(s.id)) || stepsForFlow[0];
+    const flowObj = enr.flows as { title?: string; badge_name?: string } | null;
+    return {
+      flowId: enr.flow_id,
+      title: flowObj?.title || "Flow",
+      badgeName: flowObj?.badge_name || "",
+      pct,
+      doneCount,
+      totalCount: stepsForFlow.length,
+      mcqPassed: enr.mcq_passed,
+      nextStep,
+    };
+  });
+
+  const resumeFlow = flowSummaries.find((f) => f.pct < 100) || flowSummaries[0] || null;
+  const weakFlow =
+    flowSummaries.length >= 2
+      ? [...flowSummaries].sort((a, b) => a.pct - b.pct)[0]
+      : null;
+
+  const jobPreviews = (jobs || []).slice(0, 4).map((j) => {
+    const req = (j.required_badges as string[]) || [];
+    const unlocked = req.every((b) => earnedBadgeSet.has(b));
+    return {
+      id: j.id,
+      title: j.title,
+      company: j.company,
+      requiredBadges: req,
+      unlocked,
+    };
+  });
+
+  const unlockedCount = jobPreviews.filter((j) => j.unlocked).length;
+
+  const countsByDate: Record<string, number> = {};
+  for (const p of stepProgress || []) {
+    if (p.completed_at) {
+      const day = String(p.completed_at).slice(0, 10);
+      countsByDate[day] = (countsByDate[day] || 0) + 1;
+    }
+  }
+  for (const s of submissions || []) {
+    if (s.updated_at) {
+      const day = String(s.updated_at).slice(0, 10);
+      countsByDate[day] = (countsByDate[day] || 0) + 1;
+    }
+  }
 
   return (
-    <Phase1Dashboard
-      title={`Welcome, ${profile.full_name || profile.username}`}
-      subtitle="Candidate Workspace — structured flows, 80% practical MCQ gate, and badge-gated jobs."
-      kpis={[
-        { label: "Active Flows", value: "0 / 3", delta: "Phase 2 unlocks flows" },
-        { label: "Screening Level", value: "Pending", delta: "25-Q diagnostic" },
-        { label: "Verified Badges", value: "0", delta: "Earn via Validator approval" },
-        { label: "Unlocked Jobs", value: "0 / 4", delta: "Requires matching badges" },
-      ]}
-      nextPhaseNote="Phase 2 will activate the 25-question onboarding screening, flow workspace with 80% practical MCQ gate, Tag-filtered submissions, and custom /u/username profile."
-    />
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
+            Welcome back, {profile.full_name || profile.username}
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+            {latestAttempt ? (
+              <>
+                Diagnostic level:{" "}
+                <span className="font-mono uppercase text-[var(--accent)]">
+                  {latestAttempt.assigned_level}
+                </span>{" "}
+                ({latestAttempt.score_pct}%) ·{" "}
+                <Link href="/candidate/screening" className="underline hover:text-[var(--text)]">
+                  Retake screening
+                </Link>
+              </>
+            ) : (
+              "Complete your 25-question onboarding screening to get placed."
+            )}
+          </p>
+        </div>
+
+        <Link
+          href="/candidate/browse"
+          className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+        >
+          Browse Flows <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {/* 4 Quiet KPI Cards */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-[12px] font-medium text-[var(--text-muted)]">Active Flows</p>
+          <p className="mt-2 font-mono text-[24px] font-semibold">{flowSummaries.length} / 3</p>
+          <p className="mt-1 text-[12px] text-[var(--text-faint)]">Focused slot cap</p>
+        </div>
+        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-[12px] font-medium text-[var(--text-muted)]">Screening Level</p>
+          <p className="mt-2 font-mono text-[24px] font-semibold capitalize">
+            {latestAttempt ? latestAttempt.assigned_level : "Pending"}
+          </p>
+          <p className="mt-1 text-[12px] text-[var(--text-faint)]">
+            {latestAttempt ? `${latestAttempt.score_pct}% MCQ score` : "25-Q diagnostic"}
+          </p>
+        </div>
+        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-[12px] font-medium text-[var(--text-muted)]">Verified Badges</p>
+          <p className="mt-2 font-mono text-[24px] font-semibold">{earnedBadgeSet.size}</p>
+          <p className="mt-1 text-[12px] text-[var(--text-faint)]">Human-validated</p>
+        </div>
+        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <p className="text-[12px] font-medium text-[var(--text-muted)]">Unlocked Jobs</p>
+          <p className="mt-2 font-mono text-[24px] font-semibold">
+            {unlockedCount} / {jobPreviews.length}
+          </p>
+          <p className="mt-1 text-[12px] text-[var(--text-faint)]">Badge-gated roles</p>
+        </div>
+      </div>
+
+      {/* Onboarding Screening CTA if not completed */}
+      {!latestAttempt && (
+        <div className="flex flex-col justify-between gap-4 rounded-[12px] border border-[var(--accent)]/40 bg-[var(--accent)]/10 p-5 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
+            <div>
+              <p className="text-[14px] font-semibold">Take your 25-Question Onboarding Screening</p>
+              <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
+                Auto-scores your level and recommends the right starting flows.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/candidate/screening"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+          >
+            Start Screening <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
+
+      {/* Resume Card */}
+      {resumeFlow && (
+        <div className="flex flex-col justify-between gap-4 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 sm:flex-row sm:items-center">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--accent)]">
+              Resume Current Flow
+            </p>
+            <h2 className="mt-1 text-[16px] font-semibold">
+              {resumeFlow.title}
+              {resumeFlow.nextStep ? ` → ${resumeFlow.nextStep.title}` : ""}
+            </h2>
+            <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+              {resumeFlow.doneCount}/{resumeFlow.totalCount} steps ·{" "}
+              {resumeFlow.mcqPassed ? "80% MCQ Gate Passed" : "80% MCQ Gate Pending"}
+            </p>
+          </div>
+          <Link
+            href={`/candidate/flows/${resumeFlow.flowId}`}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+          >
+            Continue <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
+
+      {/* Active Flows + Heatmap */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-medium">Active Flows ({flowSummaries.length}/3)</h2>
+            <Link href="/candidate/flows" className="text-[12px] text-[var(--accent)] hover:underline">
+              Manage flows
+            </Link>
+          </div>
+
+          {flowSummaries.length === 0 ? (
+            <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-[13px] text-[var(--text-muted)]">
+              No active flows yet.{" "}
+              <Link href="/candidate/browse" className="text-[var(--accent)] hover:underline">
+                Enroll in your first flow →
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {flowSummaries.map((f) => (
+                <Link
+                  key={f.flowId}
+                  href={`/candidate/flows/${f.flowId}`}
+                  className="block rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:border-[var(--border-strong)]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[14px] font-medium">{f.title}</span>
+                    <span className="font-mono text-[12px] text-[var(--text-muted)]">{f.pct}%</span>
+                  </div>
+                  <div className="mt-2.5 h-1.5 rounded-full bg-[var(--bg)]">
+                    <div
+                      className="h-1.5 rounded-full bg-[var(--accent)]"
+                      style={{ width: `${f.pct}%` }}
+                    />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {weakFlow && (
+            <div className="flex items-start gap-2.5 rounded-[12px] border border-[#F0BF00]/30 bg-[#F0BF00]/10 p-4">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F0BF00]" />
+              <div className="text-[12px]">
+                <p className="font-medium text-[#F0BF00]">Weak-Domain Alert</p>
+                <p className="mt-0.5 text-[var(--text-muted)]">
+                  <strong className="text-[var(--text)]">{weakFlow.title}</strong> is your lowest-progress active flow ({weakFlow.pct}%).
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
+          <h2 className="text-[15px] font-medium">Activity Heatmap</h2>
+          <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+            Completed steps &amp; submissions
+          </p>
+          <div className="mt-4 overflow-x-auto">
+            <ActivityHeatmap countsByDate={countsByDate} weeks={14} />
+          </div>
+        </div>
+      </div>
+
+      {/* Recommended Jobs Preview */}
+      <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[15px] font-medium">Badge-Gated Jobs Preview</h2>
+          <Link href="/candidate/jobs" className="text-[12px] text-[var(--accent)] hover:underline">
+            View all jobs →
+          </Link>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {jobPreviews.map((job) => (
+            <div
+              key={job.id}
+              className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3.5"
+            >
+              <div>
+                <p className="text-[13px] font-medium">{job.title}</p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  {job.company} · Requires {job.requiredBadges.join(" + ")}
+                </p>
+              </div>
+              {job.unlocked ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#27A644]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#27A644]">
+                  <CheckCircle2 className="h-3 w-3" /> Unlocked
+                </span>
+              ) : (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
+                  <Lock className="h-3 w-3" /> Locked
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
