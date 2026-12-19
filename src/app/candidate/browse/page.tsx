@@ -118,16 +118,35 @@ export default function BrowseFlowsPage() {
           return (
             <div
               key={flow.id}
-              className="flex flex-col justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5"
+              className={`flex flex-col justify-between rounded-[12px] border bg-[var(--surface)] p-5 ${
+                flow.is_expert_designed ? "border-[#D946EF]/45" : "border-[var(--border)]"
+              }`}
             >
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-[#27A644]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#27A644]">
-                    {flow.badge_name}
-                  </span>
-                  <span className="font-mono text-[11px] uppercase text-[var(--text-faint)]">
-                    {flow.submission_link_type}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-[#27A644]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#27A644]">
+                      {flow.badge_name}
+                    </span>
+                    {flow.is_expert_designed && (
+                      <span className="rounded-full border border-[#D946EF]/40 bg-[#D946EF]/15 px-2 py-0.5 text-[11px] font-medium text-[#D946EF]">
+                        Designed by Expert Validator
+                      </span>
+                    )}
+                    {(flow.level_tier ?? 1) > 1 && (
+                      <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                        Level {flow.level_tier}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-[4px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                      {flow.is_paid ? `$${flow.price_usd ?? 19}` : "Free"}
+                    </span>
+                    <span className="font-mono text-[11px] uppercase text-[var(--text-faint)]">
+                      {flow.submission_link_type}
+                    </span>
+                  </div>
                 </div>
                 <h2 className="mt-3 text-[16px] font-semibold">{flow.title}</h2>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">

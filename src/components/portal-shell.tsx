@@ -9,12 +9,14 @@ import {
   Briefcase,
   Building2,
   Check,
+  Coins,
   Compass,
   FileCheck2,
   FolderGit2,
   GitBranch,
   HelpCircle,
   Home,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -36,6 +38,7 @@ type NavIconName =
   | "flows"
   | "browse"
   | "projects"
+  | "openProjects"
   | "jobs"
   | "messages"
   | "credentials"
@@ -57,6 +60,7 @@ const ICONS: Record<NavIconName, React.ComponentType<{ className?: string }>> = 
   flows: GitBranch,
   browse: Compass,
   projects: FolderGit2,
+  openProjects: Layers,
   jobs: Briefcase,
   messages: MessageSquare,
   credentials: Award,
@@ -74,6 +78,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "My Flows", href: "/candidate/flows", icon: "flows" },
     { label: "Browse Flows", href: "/candidate/browse", icon: "browse" },
     { label: "Projects", href: "/candidate/projects", icon: "projects" },
+    { label: "Open Projects", href: "/candidate/open-projects", icon: "openProjects" },
     { label: "Jobs", href: "/candidate/jobs", icon: "jobs" },
     { label: "Messages", href: "/candidate/messages", icon: "messages" },
     { label: "Credentials", href: "/candidate/credentials", icon: "credentials" },
@@ -404,6 +409,15 @@ export function PortalShell({
           </div>
 
           <div className="flex items-center gap-2.5">
+            <Link
+              href={profile.role === "candidate" ? "/candidate/open-projects" : roleHomePath(profile.role)}
+              title="SkillSync Credit Score — earn credits by passing step quizzes, open projects & verified badges"
+              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
+            >
+              <Coins className="h-3.5 w-3.5 text-[#10B981]" />
+              <span>{profile.credits ?? 0}</span>
+              <span className="hidden text-[var(--text-muted)] sm:inline">Credits</span>
+            </Link>
             <span className="hidden items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-faint)] sm:inline-flex">
               <Search className="h-3 w-3" /> Cmd+K
             </span>

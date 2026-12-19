@@ -42,10 +42,29 @@ export default async function CandidateHomePage() {
       .eq("user_id", profile.id),
     supabase
       .from("verified_badges")
-      .select("flow_id, badge_name")
+      .select("flow_id, badge_name, flows(next_flow_ids)")
       .eq("user_id", profile.id),
     supabase.from("jobs").select("id, title, company, required_badges").eq("status", "open"),
   ]);
+
+  const earnedFlowIdsSet = new Set((badges || []).map((b) => String(b.flow_id)));
+  const nextFlowIds = Array.from(
+    new Set(
+      (badges || []).flatMap((b: Record<string, unknown>) => {
+        const flw = b.flows as { next_flow_ids?: string[] } | null;
+        return flw?.next_flow_ids || [];
+      })
+    )
+  ).filter((id) => !earnedFlowIdsSet.has(id));
+
+  const { data: recommendedNextFlows } =
+    nextFlowIds.length > 0
+      ? await supabase
+          .from("flows")
+          .select("id, title, badge_name, level_tier, is_expert_designed")
+          .in("id", nextFlowIds)
+          .eq("status", "published")
+      : { data: [] };
 
   const latestAttempt = attempts?.[0] || null;
   const allEnrollments = enrollments || [];
@@ -353,6 +372,46 @@ export default async function CandidateHomePage() {
           ))}
         </div>
       </div>
+
+      {recommendedNextFlows && recommendedNextFlows.length > 0 && (
+        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[var(--accent)]" />
+              <h2 className="text-[15px] font-medium">What to Learn Next</h2>
+            </div>
+            <Link href="/candidate/browse" className="text-[12px] text-[var(--accent)] hover:underline">
+              Browse all flows →
+            </Link>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {recommendedNextFlows.map((nf) => (
+              <Link
+                key={nf.id}
+                href={`/candidate/flows/${nf.id}`}
+                className={`flex items-center justify-between rounded-[8px] border bg-[var(--bg)] p-3.5 transition hover:border-[var(--border-strong)] ${
+                  nf.is_expert_designed ? "border-[#D946EF]/45" : "border-[var(--border)]"
+                }`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[13px] font-medium">{nf.title}</span>
+                    {nf.is_expert_designed && (
+                      <span className="rounded-full bg-[#D946EF]/15 px-2 py-0.5 text-[10px] font-medium text-[#D946EF]">
+                        Expert Designed
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                    Level {nf.level_tier ?? 1} · {nf.badge_name}
+                  </p>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

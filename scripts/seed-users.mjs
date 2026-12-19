@@ -60,6 +60,16 @@ const TEST_USERS = [
     fresh: true,
   },
   {
+    email: "candidate4@skillsync.test",
+    password: "SkillSync123!",
+    full_name: "Aarav Mehta",
+    username: "aarav",
+    role: "candidate",
+    bio: "Fresh BTech CS candidate starting from track selection.",
+    avatar_id: "avatar-5",
+    fresh: true,
+  },
+  {
     email: "expert@skillsync.test",
     password: "SkillSync123!",
     full_name: "Maya Lin",
@@ -117,6 +127,7 @@ async function upsertUser(u) {
         company_name: u.company_name || "",
         proof_url: u.proof_url || "",
         domain_tags: u.domain_tags || [],
+        ...(u.fresh ? { target_track: null, tour_completed: false } : {}),
       },
       { onConflict: "id" }
     );
@@ -129,7 +140,8 @@ async function upsertUser(u) {
 async function main() {
   const ids = {};
   for (const u of TEST_USERS) {
-    ids[u.role] = await upsertUser(u);
+    const uid = await upsertUser(u);
+    if (!u.fresh) ids[u.role] = uid;
   }
 
   await supabase.from("flows").update({ author_id: ids.expert }).is("author_id", null);

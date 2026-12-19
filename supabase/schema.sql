@@ -18,6 +18,7 @@ create table if not exists public.profiles (
   proof_url text not null default '',
   domain_tags text[] not null default '{}',
   target_track text,
+  credits integer not null default 0,
   tour_completed boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -31,9 +32,14 @@ create table if not exists public.flows (
   title text not null,
   slug text not null unique,
   badge_name text not null,
-  track text not null default 'Web Development',
+  track text not null default 'Frontend Development',
   sub_skill text not null default 'General',
   prerequisite_flow_ids uuid[] not null default '{}',
+  next_flow_ids uuid[] not null default '{}',
+  level_tier integer not null default 1,
+  is_expert_designed boolean not null default false,
+  is_paid boolean not null default false,
+  price_usd integer not null default 0,
   description text not null default '',
   submission_link_type text not null default 'github' check (submission_link_type in ('figma', 'github', 'url')),
   required_tags text[] not null default '{}',
@@ -56,6 +62,7 @@ create table if not exists public.flow_steps (
 create table if not exists public.flow_mcqs (
   id uuid primary key default gen_random_uuid(),
   flow_id uuid not null references public.flows(id) on delete cascade,
+  step_id uuid references public.flow_steps(id) on delete cascade,
   question text not null,
   options_json jsonb not null default '[]'::jsonb,
   correct_answer text not null
@@ -109,8 +116,37 @@ create table if not exists public.step_progress (
   user_id uuid not null references public.profiles(id) on delete cascade,
   flow_id uuid not null references public.flows(id) on delete cascade,
   step_id uuid not null references public.flow_steps(id) on delete cascade,
+  quiz_score_pct integer,
+  quiz_passed boolean not null default false,
   completed_at timestamptz not null default now(),
   unique (user_id, step_id)
+);
+
+-- ============================================================================
+-- 4B. OPEN PROJECTS (SELF-SELECT CREDIT PROJECTS)
+-- ============================================================================
+create table if not exists public.open_projects (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  slug text not null unique,
+  track text not null,
+  level text not null default 'beginner' check (level in ('beginner', 'intermediate', 'advanced')),
+  description text not null,
+  tags text[] not null default '{}',
+  credits_reward integer not null default 50,
+  resource_url text not null default ''
+);
+
+create table if not exists public.open_project_submissions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  project_id uuid not null references public.open_projects(id) on delete cascade,
+  submission_url text not null,
+  explanation text not null,
+  tags text[] not null default '{}',
+  credits_awarded integer not null default 0,
+  created_at timestamptz not null default now(),
+  unique (user_id, project_id)
 );
 
 -- ============================================================================
@@ -302,6 +338,8 @@ alter table public.jobs enable row level security;
 alter table public.applications enable row level security;
 alter table public.notifications enable row level security;
 alter table public.messages enable row level security;
+alter table public.open_projects enable row level security;
+alter table public.open_project_submissions enable row level security;
 
 -- Clean, non-blocking policies for the 3-role ecosystem
 create policy "Profiles readable by everyone" on public.profiles for select using (true);
@@ -346,6 +384,9 @@ create policy "Authenticated users create notifications" on public.notifications
 create policy "Users read own messages" on public.messages for select using (auth.uid() = sender_id or auth.uid() = recipient_id);
 create policy "Users send messages" on public.messages for insert with check (auth.uid() = sender_id);
 create policy "Recipients mark messages read" on public.messages for update using (auth.uid() = recipient_id);
+
+create policy "Open projects readable by everyone" on public.open_projects for select using (true);
+create policy "Users manage own open project submissions" on public.open_project_submissions for all using (auth.uid() = user_id);
 
 -- ============================================================================
 -- 10. GRANTS

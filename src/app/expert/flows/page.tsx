@@ -34,6 +34,9 @@ export default function ExpertFlowsPage() {
   const [description, setDescription] = useState("");
   const [linkType, setLinkType] = useState<SubmissionLinkType>("github");
   const [passThreshold, setPassThreshold] = useState(80);
+  const [levelTier, setLevelTier] = useState(1);
+  const [isPaid, setIsPaid] = useState(false);
+  const [priceUsd, setPriceUsd] = useState(19);
   const [requiredTags, setRequiredTags] = useState<string[]>([]);
   const [steps, setSteps] = useState<StepDraft[]>([
     { title: "", level: "beginner", resource_label: "", resource_url: "", description: "" },
@@ -69,6 +72,9 @@ export default function ExpertFlowsPage() {
     setDescription("");
     setLinkType("github");
     setPassThreshold(80);
+    setLevelTier(1);
+    setIsPaid(false);
+    setPriceUsd(19);
     setRequiredTags([]);
     setSteps([{ title: "", level: "beginner", resource_label: "", resource_url: "", description: "" }]);
     setMcqs([{ question: "", optionsText: "Option A, Option B, Option C, Option D", correct_answer: "Option A" }]);
@@ -91,6 +97,9 @@ export default function ExpertFlowsPage() {
     setDescription(flow.description || "");
     setLinkType(flow.submission_link_type);
     setPassThreshold(flow.pass_threshold || 80);
+    setLevelTier(flow.level_tier || 1);
+    setIsPaid(Boolean(flow.is_paid));
+    setPriceUsd(flow.price_usd || 19);
     setRequiredTags(flow.required_tags || []);
     setSteps(
       stepRows && stepRows.length > 0
@@ -146,6 +155,10 @@ export default function ExpertFlowsPage() {
           description: description.trim(),
           submission_link_type: linkType,
           pass_threshold: Number(passThreshold) || 80,
+          level_tier: Number(levelTier) || 1,
+          is_expert_designed: true,
+          is_paid: isPaid,
+          price_usd: isPaid ? Number(priceUsd) || 19 : 0,
           required_tags: requiredTags,
         })
         .eq("id", flowId);
@@ -165,6 +178,10 @@ export default function ExpertFlowsPage() {
           description: description.trim(),
           submission_link_type: linkType,
           pass_threshold: Number(passThreshold) || 80,
+          level_tier: Number(levelTier) || 1,
+          is_expert_designed: true,
+          is_paid: isPaid,
+          price_usd: isPaid ? Number(priceUsd) || 19 : 0,
           required_tags: requiredTags,
           status: "draft",
         })
@@ -242,11 +259,18 @@ export default function ExpertFlowsPage() {
         {flows.map((flow) => (
           <div
             key={flow.id}
-            className="flex flex-col justify-between gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center"
+            className={`flex flex-col justify-between gap-3 rounded-[12px] border bg-[var(--surface)] p-4 sm:flex-row sm:items-center ${
+              flow.is_expert_designed ? "border-[#D946EF]/45" : "border-[var(--border)]"
+            }`}
           >
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[15px] font-semibold">{flow.title}</span>
+                {flow.is_expert_designed && (
+                  <span className="rounded-full border border-[#D946EF]/40 bg-[#D946EF]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#D946EF]">
+                    Designed by Expert Validator
+                  </span>
+                )}
                 <span
                   className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase ${
                     flow.status === "published"
@@ -258,6 +282,9 @@ export default function ExpertFlowsPage() {
                 </span>
                 <span className="rounded-[5px] border border-[var(--border)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
                   {flow.badge_name}
+                </span>
+                <span className="rounded-[5px] border border-[var(--border)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                  {flow.is_paid ? `$${flow.price_usd ?? 19}` : "Free"}
                 </span>
               </div>
               <p className="mt-1 text-[12px] text-[var(--text-muted)]">
@@ -388,6 +415,45 @@ export default function ExpertFlowsPage() {
                     className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-[12px] outline-none"
                   />
                 </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">Level Tier</label>
+                  <select
+                    value={levelTier}
+                    onChange={(e) => setLevelTier(Number(e.target.value))}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[12px] outline-none"
+                  >
+                    <option value={1}>Level 1 (Foundational)</option>
+                    <option value={2}>Level 2 (Advanced)</option>
+                    <option value={3}>Level 3 (Specialist)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">Pricing Model</label>
+                  <select
+                    value={isPaid ? "paid" : "free"}
+                    onChange={(e) => setIsPaid(e.target.value === "paid")}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[12px] outline-none"
+                  >
+                    <option value="free">Free (Open Access)</option>
+                    <option value="paid">Paid (Expert Monetized)</option>
+                  </select>
+                </div>
+                {isPaid && (
+                  <div>
+                    <label className="mb-1 block text-[12px] font-medium">Price (USD)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={499}
+                      value={priceUsd}
+                      onChange={(e) => setPriceUsd(Number(e.target.value))}
+                      className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-[12px] outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
               <div>

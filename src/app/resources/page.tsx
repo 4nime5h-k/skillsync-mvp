@@ -11,6 +11,9 @@ const FALLBACK_FLOWS = [
     badge_name: "UI/UX Verified",
     description: "Master visual hierarchy, auto-layout frames, wireframing, and design systems using free industry guides and Figma.",
     required_tags: ["Figma", "Auto-Layout", "Wireframing", "Design System"],
+    is_expert_designed: true,
+    is_paid: false,
+    price_usd: 0,
   },
   {
     id: "2",
@@ -18,6 +21,9 @@ const FALLBACK_FLOWS = [
     badge_name: "Web Basics Verified",
     description: "Build rock-solid semantic HTML, responsive CSS layouts, and modern JavaScript fundamentals.",
     required_tags: ["HTML/CSS", "JavaScript", "Responsive UI"],
+    is_expert_designed: false,
+    is_paid: false,
+    price_usd: 0,
   },
   {
     id: "3",
@@ -25,6 +31,9 @@ const FALLBACK_FLOWS = [
     badge_name: "Cloud Ready",
     description: "Learn AWS S3, Azure migration patterns, and containerized deployments beyond localhost.",
     required_tags: ["AWS S3", "Azure", "Migration", "Docker"],
+    is_expert_designed: true,
+    is_paid: false,
+    price_usd: 0,
   },
   {
     id: "4",
@@ -32,6 +41,9 @@ const FALLBACK_FLOWS = [
     badge_name: "API Builder",
     description: "Design REST APIs, relational PostgreSQL schemas, and secure authentication workflows.",
     required_tags: ["REST API", "PostgreSQL", "Auth"],
+    is_expert_designed: false,
+    is_paid: false,
+    price_usd: 0,
   },
 ];
 
@@ -42,7 +54,7 @@ export default async function ResourcesPage() {
     const supabase = await createClient();
     const { data } = await supabase
       .from("flows")
-      .select("id, title, badge_name, description, required_tags")
+      .select("id, title, badge_name, description, required_tags, is_expert_designed, is_paid, price_usd")
       .eq("status", "published")
       .order("created_at", { ascending: true });
 
@@ -53,6 +65,9 @@ export default async function ResourcesPage() {
         badge_name: String(f.badge_name),
         description: String(f.description || ""),
         required_tags: (f.required_tags as string[]) || [],
+        is_expert_designed: Boolean(f.is_expert_designed),
+        is_paid: Boolean(f.is_paid),
+        price_usd: Number(f.price_usd || 0),
       }));
     }
   }
@@ -75,12 +90,26 @@ export default async function ResourcesPage() {
           {flows.map((flow) => (
             <div
               key={flow.id}
-              className="flex flex-col justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6"
+              className={`flex flex-col justify-between rounded-[12px] border bg-[var(--surface)] p-6 ${
+                flow.is_expert_designed ? "border-[#D946EF]/45" : "border-[var(--border)]"
+              }`}
             >
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#27A644]/30 bg-[#27A644]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#27A644]">
-                  <Layers className="h-3 w-3" /> {flow.badge_name}
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#27A644]/30 bg-[#27A644]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#27A644]">
+                      <Layers className="h-3 w-3" /> {flow.badge_name}
+                    </span>
+                    {flow.is_expert_designed && (
+                      <span className="rounded-full border border-[#D946EF]/40 bg-[#D946EF]/15 px-2 py-0.5 text-[11px] font-medium text-[#D946EF]">
+                        Designed by Expert Validator
+                      </span>
+                    )}
+                  </div>
+                  <span className="rounded-[4px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                    {flow.is_paid ? `$${flow.price_usd}` : "Free"}
+                  </span>
+                </div>
                 <h2 className="mt-3 text-[16px] font-semibold">{flow.title}</h2>
                 <p className="mt-2 text-[13px] leading-relaxed text-[var(--text-muted)]">
                   {flow.description}
