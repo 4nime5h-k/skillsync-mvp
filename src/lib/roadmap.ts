@@ -1,4 +1,4 @@
-import { Flow, RoadmapNode, RoadmapNodeStatus } from "./types";
+import { Flow, RoadmapNode, RoadmapNodeStatus, TRACK_OPTIONS } from "./types";
 
 export interface ScreeningQuestionRow {
   id: string;
@@ -87,28 +87,29 @@ export function evaluateScreeningAndBuildRoadmap(params: {
     subSkillScores[skill] = Math.round((counts.correct / counts.total) * 100);
   }
 
-  // Only consider real flows that exist in Supabase `flows`
   const publishedFlows = flows.filter((f) => f.status === "published");
   const sortedFlows = topoSortFlows(publishedFlows);
 
-  // Determine relevant flows for the selected track + dependent next-up flows
-  const trackFlows = sortedFlows.filter((f) => f.track === track);
-  const trackFlowIds = new Set(trackFlows.map((f) => f.id));
+  const trackMeta = TRACK_OPTIONS.find((t) => t.id === track);
+  const trackSubSkills = new Set(trackMeta?.subSkills || Object.keys(subSkillScores));
 
-  // Dependent / adjacent next-up flows (e.g., UI/UX & Figma, Backend & APIs, Cloud & Migration)
-  const nextLevelFlows = sortedFlows.filter(
+  // Include all flows matching the track OR any sub-skill tested in this track
+  const coreTrackFlows = sortedFlows.filter(
+    (f) => f.track === track || trackSubSkills.has(f.sub_skill || "")
+  );
+  const coreFlowIds = new Set(coreTrackFlows.map((f) => f.id));
+
+  // Include dependent next-level flows that build on these core flows
+  const dependentFlows = sortedFlows.filter(
     (f) =>
-      !trackFlowIds.has(f.id) &&
-      (f.slug === "ui-ux-figma" ||
-        f.slug === "backend-apis" ||
-        f.slug === "cloud-migration" ||
-        (f.prerequisite_flow_ids || []).some((pid) => trackFlowIds.has(pid)))
+      !coreFlowIds.has(f.id) &&
+      (f.prerequisite_flow_ids || []).some((pid) => coreFlowIds.has(pid))
   );
 
-  const candidateFlows = [...trackFlows, ...nextLevelFlows];
+  const candidateFlows = [...coreTrackFlows, ...dependentFlows];
   const gapFlowIds = new Set<string>();
 
-  for (const f of trackFlows) {
+  for (const f of coreTrackFlows) {
     const score = subSkillScores[f.sub_skill || ""];
     if (score !== undefined && score < 60) {
       gapFlowIds.add(f.id);
@@ -131,8 +132,8 @@ export function evaluateScreeningAndBuildRoadmap(params: {
 
     if (score !== undefined && score < 60) {
       status = "gap";
-      statusLabel = "Gap Detected (Recommended First)";
-      reason = `Scored ${score}% in ${skill}. Fill this foundation before moving up.`;
+      statusLabel = "Gap Detected — Start Here";
+      reason = `Scored ${score}% in ${skill}. Fill this foundation before advancing.`;
       priority = 1;
     } else if (score !== undefined && score < 80) {
       status = "revision";
@@ -143,18 +144,18 @@ export function evaluateScreeningAndBuildRoadmap(params: {
       if (hasUnmetPrereqGap) {
         status = "revision";
         statusLabel = "Revision Optional";
-        reason = `Scored ${score}% in ${skill}, but a foundational prerequisite has a gap — revise if needed.`;
+        reason = `Strong in ${skill} (${score}%), but fill earlier prerequisite gaps first.`;
         priority = 2;
       } else {
         status = "passed";
-        statusLabel = "Passed (Strong)";
+        statusLabel = "Strong / Passed";
         reason = `Strong foundation (${score}% in ${skill}).`;
         priority = 4;
       }
     } else {
       status = "next_up";
       statusLabel = "Next Up";
-      reason = "Recommended next-level path once core prerequisites are solid.";
+      reason = "Next-level path unlocked after core prerequisites.";
       priority = 3;
     }
 
@@ -173,8 +174,6 @@ export function evaluateScreeningAndBuildRoadmap(params: {
     });
   }
 
-  // Sort by priority (1: Gap -> 2: Revision after gap -> 3: Next Up / Revision -> 4: Passed)
-  // keeping topological prerequisite order within each priority tier.
   nodesWithPriority.sort((a, b) => a.priority - b.priority);
 
   const roadmap: RoadmapNode[] = nodesWithPriority.map((item, idx) => ({

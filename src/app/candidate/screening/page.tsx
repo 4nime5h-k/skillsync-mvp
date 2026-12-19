@@ -281,8 +281,9 @@ export default function CandidateScreeningPage() {
     );
   }
 
-  const coreQuestions = questions.filter((q) => q.tier !== "limit");
-  const limitQuestions = questions.filter((q) => q.tier === "limit");
+  const foundationQuestions = questions.slice(0, 10);
+  const practicalQuestions = questions.slice(10, 20);
+  const limitQuestions = questions.slice(20);
 
   return (
     <div className="space-y-6">
@@ -295,7 +296,7 @@ export default function CandidateScreeningPage() {
             {targetTrack} Screening
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            Core sub-skill questions followed by high-level limit-check questions.
+            10 True Foundations → 10 Practical Core Skills → 5 High-Level Limit-Check Questions.
           </p>
         </div>
 
@@ -308,12 +309,12 @@ export default function CandidateScreeningPage() {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-8">
         <section className="space-y-3">
           <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">
-            Part 1 · Core Sub-Skills ({coreQuestions.length} Questions)
+            Part 1 · True Foundations (Questions 1–{foundationQuestions.length})
           </h2>
-          {coreQuestions.map((q, idx) => (
+          {foundationQuestions.map((q, idx) => (
             <div
               key={q.id}
               className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -356,10 +357,59 @@ export default function CandidateScreeningPage() {
           ))}
         </section>
 
+        {practicalQuestions.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">
+              Part 2 · Practical Core Skills (Questions 11–{10 + practicalQuestions.length})
+            </h2>
+            {practicalQuestions.map((q, idx) => (
+              <div
+                key={q.id}
+                className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-medium">
+                    <span className="mr-2 font-mono text-[12px] text-[var(--text-faint)]">
+                      Q{11 + idx}.
+                    </span>
+                    {q.question}
+                  </p>
+                  <span className="shrink-0 rounded-[5px] border border-[var(--border)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-faint)]">
+                    {q.sub_skill}
+                  </span>
+                </div>
+
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {(q.options_json || []).map((opt) => (
+                    <label
+                      key={opt}
+                      className={`flex cursor-pointer items-center gap-2 rounded-[6px] border px-3 py-2 text-[12px] transition ${
+                        answers[q.id] === opt
+                          ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]"
+                          : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name={q.id}
+                        value={opt}
+                        checked={answers[q.id] === opt}
+                        onChange={() => setAnswers((p) => ({ ...p, [q.id]: opt }))}
+                        className="accent-[var(--accent)]"
+                      />
+                      <span>{opt}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
         {limitQuestions.length > 0 && (
           <section className="space-y-3">
             <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">
-              Part 2 · Limit-Check: Debugging, Architecture &amp; Performance ({limitQuestions.length} Questions)
+              Part 3 · Limit-Check: Debugging, Architecture &amp; Performance (Questions 21–{20 + limitQuestions.length})
             </h2>
             {limitQuestions.map((q, idx) => (
               <div
@@ -369,7 +419,7 @@ export default function CandidateScreeningPage() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[13px] font-medium">
                     <span className="mr-2 font-mono text-[12px] text-[var(--accent)]">
-                      Q{coreQuestions.length + idx + 1}.
+                      Q{21 + idx}.
                     </span>
                     {q.question}
                   </p>
