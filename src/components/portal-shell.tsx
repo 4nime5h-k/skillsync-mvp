@@ -18,7 +18,6 @@ import {
   Home,
   Layers,
   LayoutDashboard,
-  LogOut,
   Menu,
   MessageSquare,
   PanelLeftClose,
@@ -185,13 +184,6 @@ export function PortalShell({
     }
   };
 
-  const handleSignOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
-  };
-
   const initials = (profile.full_name || profile.username || "U")
     .split(" ")
     .map((p) => p[0])
@@ -259,32 +251,22 @@ export function PortalShell({
           </nav>
         </div>
 
-        {/* Bottom Controls: Settings, Theme Toggle, Sign Out */}
-        <div className="shrink-0 space-y-1.5 border-t border-[var(--border)] p-2">
-          <Link
-            href={`/${profile.role}/settings`}
-            title={collapsed ? "Settings" : undefined}
-            className={`flex h-8 items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] font-medium transition ${
-              pathname === `/${profile.role}/settings`
-                ? "bg-[var(--surface-hover)] text-[var(--text)]"
-                : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-secondary)]"
-            } ${collapsed ? "justify-center px-0" : ""}`}
-          >
-            <Settings className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>Settings</span>}
-          </Link>
-
-          <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between px-1"} pt-0.5`}>
-            <ThemeToggle />
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign out"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+        {/* Bottom Controls: Settings & Theme Toggle (Sign out is inside Settings) */}
+        <div className="shrink-0 border-t border-[var(--border)] p-2">
+          <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between gap-2"}`}>
+            <Link
+              href={`/${profile.role}/settings`}
+              title={collapsed ? "Settings" : undefined}
+              className={`flex h-8 flex-1 items-center gap-2 rounded-[6px] px-2.5 text-[13px] font-medium transition ${
+                pathname === `/${profile.role}/settings`
+                  ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                  : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-secondary)]"
+              } ${collapsed ? "justify-center px-0" : ""}`}
             >
-              <LogOut className="h-3.5 w-3.5" />
-              {!collapsed && <span>Sign out</span>}
-            </button>
+              <Settings className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>Settings</span>}
+            </Link>
+            <ThemeToggle />
           </div>
         </div>
       </aside>
@@ -324,21 +306,15 @@ export function PortalShell({
             </div>
             <div className="space-y-2 border-t border-[var(--border)] pt-3">
               <div className="flex items-center justify-between">
-                <ThemeToggle />
                 <Link
                   href={`/${profile.role}/settings`}
                   onClick={() => setMobileNav(false)}
-                  className="text-[12px] text-[var(--text-muted)]"
+                  className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--text-muted)]"
                 >
+                  <Settings className="h-4 w-4" />
                   Settings
                 </Link>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="text-[12px] text-[var(--text-muted)]"
-                >
-                  Sign out
-                </button>
+                <ThemeToggle />
               </div>
             </div>
           </div>
