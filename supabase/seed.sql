@@ -98,7 +98,7 @@ insert into public.flow_mcqs (id, flow_id, question, options_json, correct_answe
   -- Cloud & Migration (4 questions)
   ('40000000-0000-0000-0000-000000000301', '20000000-0000-0000-0000-000000000003', 'Which Azure service is the direct equivalent of AWS S3?', '["Azure Blob Storage", "Azure Functions", "Azure AD", "Azure DNS"]'::jsonb, 'Azure Blob Storage'),
   ('40000000-0000-0000-0000-000000000302', '20000000-0000-0000-0000-000000000003', 'Why follow least-privilege in IAM?', '["Limits blast radius if credentials leak", "Reduces S3 storage cost", "Speeds up builds", "Disables HTTPS"]'::jsonb, 'Limits blast radius if credentials leak'),
-  ('40000000-0000-0000-0000-000000000303', '20000000-0000-0000-0000-000000000303', 'What does a Dockerfile define?', '["Reproducible steps to build a container image", "An S3 bucket policy", "A DNS A-record", "A SQL table"]'::jsonb, 'Reproducible steps to build a container image'),
+  ('40000000-0000-0000-0000-000000000303', '20000000-0000-0000-0000-000000000003', 'What does a Dockerfile define?', '["Reproducible steps to build a container image", "An S3 bucket policy", "A DNS A-record", "A SQL table"]'::jsonb, 'Reproducible steps to build a container image'),
   ('40000000-0000-0000-0000-000000000304', '20000000-0000-0000-0000-000000000003', 'Why store secrets in environment variables instead of source code?', '["Keeps credentials out of Git history and lets each environment differ", "Makes HTML smaller", "Required by CSS", "Avoids TLS"]'::jsonb, 'Keeps credentials out of Git history and lets each environment differ'),
 
   -- Backend & APIs (4 questions)
