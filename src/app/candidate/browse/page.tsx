@@ -10,6 +10,7 @@ export default function BrowseFlowsPage() {
   const router = useRouter();
   const [flows, setFlows] = useState<Flow[]>([]);
   const [activeIds, setActiveIds] = useState<Set<string>>(new Set());
+  const [trackFilter, setTrackFilter] = useState<string>("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,13 +74,34 @@ export default function BrowseFlowsPage() {
 
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading flows...</p>;
 
+  const tracks = ["All", ...Array.from(new Set(flows.map((f) => f.track || "General")))];
+  const visibleFlows =
+    trackFilter === "All" ? flows : flows.filter((f) => (f.track || "General") === trackFilter);
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Browse Flows</h1>
+        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Browse Flows ({flows.length})</h1>
         <p className="mt-1 text-[13px] text-[var(--text-muted)]">
           Active slots: <span className="font-mono">{activeIds.size}/3</span>. Each flow has free curated resources, an 80% practical MCQ gate, and a tag-filtered project submission.
         </p>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {tracks.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTrackFilter(t)}
+            className={`rounded-[6px] border px-2.5 py-1 text-[12px] font-medium transition ${
+              trackFilter === t
+                ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
+            }`}
+          >
+            {t}
+          </button>
+        ))}
       </div>
 
       {error && (
@@ -89,7 +111,7 @@ export default function BrowseFlowsPage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {flows.map((flow) => {
+        {visibleFlows.map((flow) => {
           const enrolled = activeIds.has(flow.id);
           const atLimit = activeIds.size >= 3 && !enrolled;
 

@@ -50,6 +50,16 @@ const TEST_USERS = [
     avatar_id: "avatar-1",
   },
   {
+    email: "candidate3@skillsync.test",
+    password: "SkillSync123!",
+    full_name: "Rohan Verma",
+    username: "rohan",
+    role: "candidate",
+    bio: "CS undergraduate exploring SkillSync from scratch.",
+    avatar_id: "avatar-4",
+    fresh: true,
+  },
+  {
     email: "expert@skillsync.test",
     password: "SkillSync123!",
     full_name: "Maya Lin",

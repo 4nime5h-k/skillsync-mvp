@@ -86,11 +86,26 @@ export default function CandidateJobsPage() {
     if (!user) return;
 
     const { score } = evaluateTagMatch(candidateTags, job.required_tags || []);
+    const { data: refSub } = await supabase
+      .from("submissions")
+      .select("is_referred, referral_note, referred_job_id")
+      .eq("user_id", user.id)
+      .eq("is_referred", true)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const matchesReferral = Boolean(
+      refSub?.is_referred && (!refSub.referred_job_id || refSub.referred_job_id === job.id)
+    );
+
     await supabase.from("applications").insert({
       job_id: job.id,
       candidate_id: user.id,
       stage: "applied",
       match_score: score,
+      is_referred: matchesReferral,
+      referral_note: matchesReferral ? refSub?.referral_note || "" : "",
     });
 
     if (job.recruiter_id) {

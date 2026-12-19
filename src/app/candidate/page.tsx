@@ -226,7 +226,7 @@ export default async function CandidateHomePage() {
                 Retake diagnostic
               </Link>
             </div>
-            <RoadmapFlowchart nodes={liveRoadmapNodes.slice(0, 5)} />
+            <RoadmapFlowchart nodes={liveRoadmapNodes.slice(0, 8)} />
           </div>
         )
       )}

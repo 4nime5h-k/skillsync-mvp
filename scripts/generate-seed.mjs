@@ -198,6 +198,54 @@ const FLOWS = [
     link: "url",
     tags: ["PostgreSQL", "REST API", "AWS S3"],
   },
+  {
+    id: "20000000-0000-0000-0000-000000000017",
+    title: "PostgreSQL & Database Indexing",
+    slug: "postgresql-database-indexing",
+    badge: "Postgres Verified",
+    track: "Backend Development",
+    sub_skill: "Backend & APIs",
+    prereqs: ["20000000-0000-0000-0000-000000000004"],
+    desc: "Master B-Tree indexes, query plans (EXPLAIN ANALYZE), N+1 elimination, and transactional locking.",
+    link: "github",
+    tags: ["PostgreSQL", "Supabase", "REST API"],
+  },
+  {
+    id: "20000000-0000-0000-0000-000000000018",
+    title: "Docker & CI/CD Pipelines",
+    slug: "docker-cicd-pipelines",
+    badge: "DevOps Pipeline Verified",
+    track: "DevOps & Cloud",
+    sub_skill: "Cloud & AWS",
+    prereqs: ["20000000-0000-0000-0000-000000000013", "20000000-0000-0000-0000-000000000008"],
+    desc: "Build multi-stage Dockerfiles, GitHub Actions CI gates, and OIDC-based zero-secret cloud deploys.",
+    link: "github",
+    tags: ["Docker", "CI/CD", "Git"],
+  },
+  {
+    id: "20000000-0000-0000-0000-000000000019",
+    title: "OWASP AppSec & Threat Defense",
+    slug: "owasp-appsec-threat-defense",
+    badge: "AppSec Verified",
+    track: "Cybersecurity",
+    sub_skill: "Security & CIA",
+    prereqs: ["20000000-0000-0000-0000-000000000009", "20000000-0000-0000-0000-000000000004"],
+    desc: "Prevent IDOR, CSRF, JWT algorithm confusion, and misconfigured cloud storage in production APIs.",
+    link: "url",
+    tags: ["Auth", "REST API", "PostgreSQL"],
+  },
+  {
+    id: "20000000-0000-0000-0000-000000000020",
+    title: "Jetpack Compose & Offline Android",
+    slug: "jetpack-compose-offline-android",
+    badge: "Compose Verified",
+    track: "Android Development",
+    sub_skill: "Android & Kotlin",
+    prereqs: ["20000000-0000-0000-0000-000000000015"],
+    desc: "Build offline-first Room + StateFlow architectures, Navigation Compose graphs, and R8-safe release AABs.",
+    link: "github",
+    tags: ["Git", "REST API", "Testing"],
+  },
 ];
 
 // Helper to build 25 questions cleanly per track (10 Foundations, 10 Practical, 5 Limit-Check)
@@ -594,50 +642,82 @@ const STEP_MAP = {
   "20000000-0000-0000-0000-000000000005": [
     ["beginner", "Document Structure & Semantic Landmarks", "https://developer.mozilla.org/en-US/docs/Learn/HTML/Introduction_to_HTML/Document_and_website_structure", "MDN HTML Guide", "Replace div soup with header, nav, main, article, and footer."],
     ["intermediate", "Accessible Forms & ARIA Labels", "https://web.dev/learn/accessibility/forms", "web.dev Accessibility", "Connect labels, fieldsets, and aria-label for keyboard/screen-reader users."],
+    ["advanced", "SEO Metadata & Roadmap HTML Review", "https://roadmap.sh/html", "roadmap.sh/html", "Audit semantic landmarks, OpenGraph tags, and WCAG keyboard navigation."],
   ],
   "20000000-0000-0000-0000-000000000006": [
     ["beginner", "Box Model & Border-Box Sizing", "https://web.dev/learn/css/box-model", "web.dev CSS", "Control padding, borders, and margins predictably with border-box."],
     ["intermediate", "Flexbox & CSS Grid Systems", "https://web.dev/learn/css/grid", "web.dev Grid", "Build 1D alignment with Flexbox and 2D page layouts with CSS Grid."],
+    ["advanced", "Responsive Units, CLS & CSS Roadmap", "https://roadmap.sh/css", "roadmap.sh/css", "Use rem/clamp(), aspect-ratio to prevent CLS, and mobile-first media queries."],
   ],
   "20000000-0000-0000-0000-000000000007": [
     ["beginner", "DOM Events, Closures & Array Methods", "https://javascript.info/first-steps", "javascript.info", "Master strict equality, map/filter/reduce, and event delegation."],
     ["intermediate", "Async/Await, Fetch & Error Handling", "https://javascript.info/async-await", "javascript.info Async", "Handle HTTP 404/500 responses with response.ok and try/catch."],
+    ["advanced", "Concurrency & Event Loop Deep Dive", "https://roadmap.sh/javascript", "roadmap.sh/javascript", "Compare Promise.all vs Promise.allSettled and abort stale requests cleanly."],
   ],
   "20000000-0000-0000-0000-000000000008": [
     ["beginner", "Branches, Commits & Pull Requests", "https://learngitbranching.js.org/", "Learn Git Branching", "Create feature branches, write clear commits, and open clean PRs."],
     ["intermediate", ".gitignore & Secret Hygiene", "https://git-scm.com/docs/gitignore", "Git Official Docs", "Keep .env files and API keys out of Git history."],
+    ["advanced", "Rebasing, Cherry-Pick & History Cleanup", "https://roadmap.sh/git-github", "roadmap.sh/git-github", "Resolve merge conflicts and rotate/purge accidentally committed secrets."],
   ],
   "20000000-0000-0000-0000-000000000009": [
     ["beginner", "CIA Triad & Least Privilege", "https://owasp.org/www-project-top-ten/", "OWASP Top 10", "Understand confidentiality, integrity, availability, and access control."],
     ["intermediate", "Auth Cookies, XSS & SQLi Prevention", "https://cheatsheetseries.owasp.org/", "OWASP Cheat Sheets", "Enforce parameterized queries, HttpOnly cookies, and CSRF protections."],
+    ["advanced", "Cybersecurity Roadmap & Threat Modeling", "https://roadmap.sh/cyber-security", "roadmap.sh/cyber-security", "Map attack surfaces across network, identity, and application layers."],
   ],
   "20000000-0000-0000-0000-000000000010": [
     ["beginner", "Pandas Data Cleaning & Splits", "https://pandas.pydata.org/docs/user_guide/10min.html", "Pandas 10-Min Guide", "Clean missing values and build leakage-free train/test splits."],
     ["intermediate", "Metrics, Precision/Recall & Overfitting", "https://developers.google.com/machine-learning/crash-course", "Google ML Crash Course", "Choose the right metric and prevent data leakage."],
+    ["advanced", "AI & Data Science Roadmap Review", "https://roadmap.sh/ai-data-scientist", "roadmap.sh/ai-data-scientist", "Apply cross-validation, chronological splits, and regularization."],
   ],
   "20000000-0000-0000-0000-000000000011": [
     ["beginner", "Clean OOP & Guard Clauses", "https://refactoring.guru/refactoring", "Refactoring Guru", "Write modular, readable code with shallow nesting."],
     ["intermediate", "Unit Testing & Dependency Injection", "https://docs.pytest.org/en/stable/getting-started.html", "pytest Docs", "Write fast deterministic tests for edge cases."],
+    ["advanced", "Architecture & Eliminating Flaky Tests", "https://roadmap.sh/software-design-architecture", "roadmap.sh/architecture", "Isolate clocks/IO and keep module dependency graphs acyclic."],
   ],
   "20000000-0000-0000-0000-000000000012": [
     ["beginner", "Thinking in React & State Lifting", "https://react.dev/learn/thinking-in-react", "React Official Docs", "Model component hierarchies and unidirectional data flow."],
     ["intermediate", "Custom Hooks & Effect Cleanups", "https://react.dev/learn/reusing-logic-with-custom-hooks", "React Hooks Guide", "Avoid stale closures and abort in-flight fetches cleanly."],
+    ["advanced", "React Performance & Roadmap Patterns", "https://roadmap.sh/react", "roadmap.sh/react", "Prevent unnecessary re-renders with memoization and debounced inputs."],
   ],
   "20000000-0000-0000-0000-000000000013": [
     ["beginner", "Linux Filesystem, Permissions & Processes", "https://linuxjourney.com/", "Linux Journey", "Master chmod, ps, ss/netstat, and shell pipelines."],
     ["intermediate", "TCP/IP, DNS, Ports & Firewalls", "https://developer.mozilla.org/en-US/docs/Learn/Common_questions/Web_mechanics/How_does_the_Internet_work", "MDN Internet Guide", "Trace DNS resolution, TLS handshakes, and security groups."],
+    ["advanced", "Linux & DevOps Diagnostics", "https://roadmap.sh/linux", "roadmap.sh/linux", "Debug socket bindings (`0.0.0.0` vs `127.0.0.1`) and live service logs."],
   ],
   "20000000-0000-0000-0000-000000000014": [
     ["beginner", "Python Data Structures & Complexity", "https://docs.python.org/3/tutorial/datastructures.html", "Python Official Docs", "Use dicts, sets, lists, and generators effectively."],
     ["intermediate", "Virtual Environments & Error Handling", "https://docs.python.org/3/tutorial/errors.html", "Python Errors & venv", "Isolate dependencies and handle exceptions cleanly."],
+    ["advanced", "Asyncio, Caching & Python Roadmap", "https://roadmap.sh/python", "roadmap.sh/python", "Avoid blocking the event loop and bound memory with lru_cache."],
   ],
   "20000000-0000-0000-0000-000000000015": [
     ["beginner", "Kotlin Null Safety & Coroutines", "https://kotlinlang.org/docs/null-safety.html", "Kotlin Official Docs", "Write crash-free Kotlin with val/var, safe calls, and suspend functions."],
     ["intermediate", "Jetpack Compose & ViewModel Lifecycle", "https://developer.android.com/jetpack/compose/tutorial", "Android Developers", "Build reactive Compose layouts backed by ViewModel StateFlow."],
+    ["advanced", "Android Roadmap & App Packaging", "https://roadmap.sh/android", "roadmap.sh/android", "Structure navigation back-stacks and build release `.aab` bundles."],
   ],
   "20000000-0000-0000-0000-000000000016": [
     ["beginner", "Client-Server, Indexing & Caching", "https://github.com/donnemartin/system-design-primer", "System Design Primer", "Understand B-Tree indexes, cache-aside, and read replicas."],
     ["intermediate", "Load Balancing, Rate Limiting & Queues", "https://aws.amazon.com/builders-library/", "AWS Builders Library", "Design resilient APIs with backpressure, DLQs, and idempotency."],
+    ["advanced", "System Design Roadmap & Tradeoffs", "https://roadmap.sh/system-design", "roadmap.sh/system-design", "Prevent cache stampedes, hot shards, and replication lag bugs."],
+  ],
+  "20000000-0000-0000-0000-000000000017": [
+    ["beginner", "Normalized Schemas & Foreign Keys", "https://www.postgresql.org/docs/current/tutorial.html", "PostgreSQL Tutorial", "Model relational tables and referential integrity."],
+    ["intermediate", "B-Tree Indexes & Query Plans", "https://www.postgresql.org/docs/current/using-explain.html", "PostgreSQL EXPLAIN", "Eliminate sequential scans and N+1 query loops."],
+    ["advanced", "Transactions, Locks & PgBouncer Pooling", "https://roadmap.sh/postgresql-dba", "roadmap.sh/postgresql-dba", "Prevent race conditions with row locks and connection pooling."],
+  ],
+  "20000000-0000-0000-0000-000000000018": [
+    ["beginner", "Multi-Stage Dockerfiles & Foreground PIDs", "https://docs.docker.com/get-started/", "Docker Official Docs", "Keep containers alive cleanly and minimize image attack surface."],
+    ["intermediate", "GitHub Actions CI & Lockfile Determinism", "https://docs.github.com/en/actions", "GitHub Actions Docs", "Run lint, typegen, tests, and `npm ci` on every pull request."],
+    ["advanced", "OIDC Zero-Secret Cloud Deploys", "https://roadmap.sh/devops", "roadmap.sh/devops", "Replace static IAM keys with short-lived OIDC federation."],
+  ],
+  "20000000-0000-0000-0000-000000000019": [
+    ["beginner", "IDOR & Broken Access Control", "https://owasp.org/Top10/A01_2021-Broken_Access_Control/", "OWASP A01", "Enforce server-side ownership checks on every resource endpoint."],
+    ["intermediate", "JWT Verification & CSRF Defenses", "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html", "OWASP CSRF Sheet", "Enforce expected signing algorithms and SameSite cookies."],
+    ["advanced", "Cloud Bucket & RLS Hardening", "https://roadmap.sh/cyber-security", "roadmap.sh/cyber-security", "Lock down public storage buckets and audit RLS policies."],
+  ],
+  "20000000-0000-0000-0000-000000000020": [
+    ["beginner", "Room DB & Single Source of Truth", "https://developer.android.com/training/data-storage/room", "Android Room Guide", "Serve cached Room Flows while refreshing from REST APIs."],
+    ["intermediate", "Scoped Coroutines & Back-Stack Control", "https://developer.android.com/topic/libraries/architecture/coroutines", "Android Coroutines", "Use viewModelScope and popUpTo to prevent leaks and loops."],
+    ["advanced", "R8/ProGuard & Release AAB Hardening", "https://developer.android.com/build/shrink-code", "Android R8 Docs", "Keep DTOs safe during minification with `@Keep` rules."],
   ],
 };
 
@@ -692,6 +772,10 @@ const EXTRA_MCQS = {
   "20000000-0000-0000-0000-000000000014": TRACK_BANKS["Python & Software Development"].filter((x) => x.sub_skill === "Python & Core").slice(0, 3),
   "20000000-0000-0000-0000-000000000015": TRACK_BANKS["Android Development"].filter((x) => x.sub_skill === "Android & Kotlin").slice(0, 3),
   "20000000-0000-0000-0000-000000000016": TRACK_BANKS["System Design & Architecture"].filter((x) => x.sub_skill === "System Design").slice(0, 3),
+  "20000000-0000-0000-0000-000000000017": TRACK_BANKS["Backend Development"].filter((x) => x.tier === "limit").slice(0, 3),
+  "20000000-0000-0000-0000-000000000018": TRACK_BANKS["DevOps & Cloud"].filter((x) => x.tier === "limit").slice(0, 3),
+  "20000000-0000-0000-0000-000000000019": TRACK_BANKS["Cybersecurity"].filter((x) => x.tier === "limit").slice(0, 3),
+  "20000000-0000-0000-0000-000000000020": TRACK_BANKS["Android Development"].filter((x) => x.tier === "limit").slice(0, 3),
 };
 
 sql += `insert into public.flow_mcqs (id, flow_id, question, options_json, correct_answer) values\n`;

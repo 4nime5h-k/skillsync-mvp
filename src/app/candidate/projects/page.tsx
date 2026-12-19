@@ -346,7 +346,9 @@ function ProjectsInner() {
                 >
                   Open Link <ExternalLink className="h-3 w-3" />
                 </a>
-                {(sub.status === "changes_requested" || sub.status === "needs_fixes") && (
+                {(sub.status === "changes_requested" ||
+                  sub.status === "needs_fixes" ||
+                  sub.status === "rejected") && (
                   <button
                     type="button"
                     onClick={() => startEdit(sub)}

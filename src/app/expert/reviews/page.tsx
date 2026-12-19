@@ -32,6 +32,7 @@ interface OpenJob {
 
 export default function ExpertReviewsPage() {
   const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
+  const [filterTab, setFilterTab] = useState<"pending" | "approved">("pending");
   const [openJobs, setOpenJobs] = useState<OpenJob[]>([]);
   const [selected, setSelected] = useState<SubmissionItem | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -47,7 +48,7 @@ export default function ExpertReviewsPage() {
       supabase
         .from("submissions")
         .select("*, profiles:user_id(id, full_name, username, email), flows(id, title, badge_name)")
-        .in("status", ["in_review", "changes_requested"])
+        .in("status", ["in_review", "changes_requested", "approved"])
         .order("match_score", { ascending: false }),
       supabase
         .from("jobs")
@@ -210,20 +211,52 @@ export default function ExpertReviewsPage() {
 
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading review queue...</p>;
 
+  const visibleSubmissions =
+    filterTab === "pending"
+      ? submissions.filter((s) => s.status === "in_review" || s.status === "changes_requested")
+      : submissions.filter((s) => s.status === "approved");
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
-          Top 1% Filtered Review Queue
-        </h1>
-        <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-          Showing only submissions that passed the 80% MCQ gate and 50%+ tag filter, ranked by tag-match score.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
+            Top 1% Filtered Review Queue
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+            Showing only submissions that passed the 80% MCQ gate and 50%+ tag filter, ranked by tag-match score.
+          </p>
+        </div>
+
+        <div className="flex rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-0.5">
+          <button
+            type="button"
+            onClick={() => setFilterTab("pending")}
+            className={`rounded-[4px] px-3 py-1 text-[12px] font-medium ${
+              filterTab === "pending"
+                ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            Pending Review
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterTab("approved")}
+            className={`rounded-[4px] px-3 py-1 text-[12px] font-medium ${
+              filterTab === "approved"
+                ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            Approved &amp; Referred
+          </button>
+        </div>
       </div>
 
-      {submissions.length === 0 ? (
+      {visibleSubmissions.length === 0 ? (
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-[13px] text-[var(--text-muted)]">
-          No pending finalists in the queue right now.
+          No submissions in this view right now.
         </div>
       ) : (
         <div className="overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface)]">
@@ -238,7 +271,7 @@ export default function ExpertReviewsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
-              {submissions.map((sub) => (
+              {visibleSubmissions.map((sub) => (
                 <tr
                   key={sub.id}
                   onClick={() => openDrawer(sub)}
