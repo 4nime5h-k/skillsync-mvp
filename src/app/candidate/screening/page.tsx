@@ -6,6 +6,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Flow, TRACK_OPTIONS } from "@/lib/types";
 import {
+  applyLiveRoadmapStatus,
   evaluateScreeningAndBuildRoadmap,
   ScreeningEvaluation,
   ScreeningQuestionRow,
@@ -109,6 +110,26 @@ export default function CandidateScreeningPage() {
     } = await supabase.auth.getUser();
     if (!user) return;
 
+    const [{ data: badges }, { data: enrs }, { data: subs }] = await Promise.all([
+      supabase.from("verified_badges").select("flow_id").eq("user_id", user.id),
+      supabase.from("enrollments").select("flow_id, status").eq("user_id", user.id),
+      supabase.from("submissions").select("flow_id, status").eq("user_id", user.id),
+    ]);
+
+    const liveRoadmap = applyLiveRoadmapStatus(result.roadmap, {
+      verifiedFlowIds: new Set((badges || []).map((b: { flow_id: string }) => b.flow_id)),
+      completedFlowIds: new Set(
+        ((enrs as { flow_id: string; status: string }[]) || [])
+          .filter((e) => e.status === "completed")
+          .map((e) => e.flow_id)
+      ),
+      inReviewFlowIds: new Set(
+        ((subs as { flow_id: string; status: string }[]) || [])
+          .filter((s) => s.status === "in_review")
+          .map((s) => s.flow_id)
+      ),
+    });
+
     await supabase.from("screening_attempts").insert({
       user_id: user.id,
       track: targetTrack,
@@ -116,12 +137,12 @@ export default function CandidateScreeningPage() {
       limit_score_pct: result.limitScorePct,
       assigned_level: result.assignedLevel,
       sub_skill_scores: result.subSkillScores,
-      recommended_flow_ids: result.roadmap.map((n) => n.flowId),
-      roadmap_json: result.roadmap,
+      recommended_flow_ids: liveRoadmap.map((n) => n.flowId),
+      roadmap_json: liveRoadmap,
       answers_json: answers,
     });
 
-    setEvaluation(result);
+    setEvaluation({ ...result, roadmap: liveRoadmap });
     setSubmitting(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };

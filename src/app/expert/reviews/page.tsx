@@ -117,6 +117,12 @@ export default function ExpertReviewsPage() {
         { onConflict: "user_id,flow_id" }
       );
 
+      await supabase
+        .from("enrollments")
+        .update({ status: "completed" })
+        .eq("user_id", selected.user_id)
+        .eq("flow_id", selected.flow_id);
+
       await supabase.from("notifications").insert({
         user_id: selected.user_id,
         title: `Badge Earned: ${selected.flows.badge_name}`,

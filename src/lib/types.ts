@@ -104,6 +104,8 @@ export interface Flow {
 }
 
 export type RoadmapNodeStatus =
+  | "completed"
+  | "in_review"
   | "gap"
   | "revision"
   | "passed"

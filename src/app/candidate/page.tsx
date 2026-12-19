@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { RoadmapFlowchart } from "@/components/roadmap-flowchart";
+import { applyLiveRoadmapStatus } from "@/lib/roadmap";
 import { RoadmapNode } from "@/lib/types";
 
 export default async function CandidateHomePage() {
@@ -29,7 +30,6 @@ export default async function CandidateHomePage() {
       .from("enrollments")
       .select("*, flows(id, title, slug, badge_name)")
       .eq("user_id", profile.id)
-      .eq("status", "active")
       .order("created_at", { ascending: true }),
     supabase.from("flow_steps").select("id, flow_id, step_order, title"),
     supabase
@@ -38,19 +38,39 @@ export default async function CandidateHomePage() {
       .eq("user_id", profile.id),
     supabase
       .from("submissions")
-      .select("id, updated_at")
+      .select("id, flow_id, status, updated_at")
       .eq("user_id", profile.id),
     supabase
       .from("verified_badges")
-      .select("badge_name")
+      .select("flow_id, badge_name")
       .eq("user_id", profile.id),
     supabase.from("jobs").select("id, title, company, required_badges").eq("status", "open"),
   ]);
 
   const latestAttempt = attempts?.[0] || null;
-  const activeEnrollments = enrollments || [];
+  const allEnrollments = enrollments || [];
+  const activeEnrollments = allEnrollments.filter((e) => e.status === "active");
   const completedStepIds = new Set((stepProgress || []).map((p) => p.step_id));
   const earnedBadgeSet = new Set((badges || []).map((b) => b.badge_name));
+
+  const verifiedFlowIds = new Set((badges || []).map((b) => b.flow_id));
+  const completedFlowIds = new Set(
+    allEnrollments.filter((e) => e.status === "completed").map((e) => e.flow_id)
+  );
+  const inReviewFlowIds = new Set(
+    (submissions || [])
+      .filter((s) => s.status === "in_review")
+      .map((s) => s.flow_id)
+  );
+
+  const liveRoadmapNodes =
+    latestAttempt && Array.isArray(latestAttempt.roadmap_json)
+      ? applyLiveRoadmapStatus(latestAttempt.roadmap_json as RoadmapNode[], {
+          verifiedFlowIds,
+          completedFlowIds,
+          inReviewFlowIds,
+        })
+      : [];
 
   const flowSummaries = activeEnrollments.map((enr) => {
     const stepsForFlow = (allSteps || [])
@@ -75,9 +95,10 @@ export default async function CandidateHomePage() {
   });
 
   const resumeFlow = flowSummaries.find((f) => f.pct < 100) || flowSummaries[0] || null;
+  const unverifiedSummaries = flowSummaries.filter((f) => !verifiedFlowIds.has(f.flowId));
   const weakFlow =
-    flowSummaries.length >= 2
-      ? [...flowSummaries].sort((a, b) => a.pct - b.pct)[0]
+    unverifiedSummaries.length >= 2
+      ? [...unverifiedSummaries].sort((a, b) => a.pct - b.pct)[0]
       : null;
 
   const jobPreviews = (jobs || []).slice(0, 4).map((j) => {
@@ -192,21 +213,20 @@ export default async function CandidateHomePage() {
           </Link>
         </div>
       ) : (
-        Array.isArray(latestAttempt.roadmap_json) &&
-        latestAttempt.roadmap_json.length > 0 && (
+        liveRoadmapNodes.length > 0 && (
           <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h2 className="text-[15px] font-medium">Your Prerequisite Roadmap</h2>
                 <p className="text-[12px] text-[var(--text-muted)]">
-                  Ordered from detected gaps to next-level flows. Click any node to open it.
+                  Live-synced with your Verified Badges and submissions. Click any node to open it.
                 </p>
               </div>
               <Link href="/candidate/screening" className="text-[12px] text-[var(--accent)] hover:underline">
                 Retake diagnostic
               </Link>
             </div>
-            <RoadmapFlowchart nodes={(latestAttempt.roadmap_json as RoadmapNode[]).slice(0, 4)} />
+            <RoadmapFlowchart nodes={liveRoadmapNodes.slice(0, 5)} />
           </div>
         )
       )}

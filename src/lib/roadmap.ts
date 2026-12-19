@@ -189,3 +189,45 @@ export function evaluateScreeningAndBuildRoadmap(params: {
     roadmap,
   };
 }
+
+export function applyLiveRoadmapStatus(
+  nodes: RoadmapNode[],
+  live: {
+    verifiedFlowIds: Set<string>;
+    completedFlowIds: Set<string>;
+    inReviewFlowIds: Set<string>;
+  }
+): RoadmapNode[] {
+  let highlightedFirstNext = false;
+
+  return nodes.map((node) => {
+    if (live.verifiedFlowIds.has(node.flowId) || live.completedFlowIds.has(node.flowId)) {
+      return {
+        ...node,
+        status: "completed",
+        statusLabel: "Completed / Verified",
+        reason: "Verified Badge earned — step complete.",
+      };
+    }
+
+    if (live.inReviewFlowIds.has(node.flowId)) {
+      return {
+        ...node,
+        status: "in_review",
+        statusLabel: "In Review",
+        reason: "Submission passed 80% MCQ & tag filter; awaiting Validator review.",
+      };
+    }
+
+    if (!highlightedFirstNext) {
+      highlightedFirstNext = true;
+      return {
+        ...node,
+        status: node.status === "gap" ? "gap" : "next_up",
+        statusLabel: "Start Here (Next Up)",
+      };
+    }
+
+    return node;
+  });
+}
