@@ -187,7 +187,8 @@ export default async function CandidateHomePage() {
             href="/candidate/screening"
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
           >
-            Start Screening <ArrowRight className="h-3.5 w-3.5" />
+            {profile.target_track ? `Start ${profile.target_track} Screening` : "Choose Track & Start Screening"}{" "}
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
       ) : (

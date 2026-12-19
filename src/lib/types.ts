@@ -13,9 +13,60 @@ export interface Profile {
   company_name: string;
   proof_url: string;
   domain_tags: string[];
+  target_track: string | null;
   tour_completed: boolean;
   created_at: string;
 }
+
+export const TRACK_OPTIONS: {
+  id: string;
+  title: string;
+  description: string;
+  subSkills: string[];
+}[] = [
+  {
+    id: "Web Development",
+    title: "Web Development",
+    description: "HTML, CSS, JavaScript, Responsive UI, and Git workflows.",
+    subSkills: ["HTML", "CSS", "JavaScript", "Git & Tooling", "Responsive UI"],
+  },
+  {
+    id: "UI/UX & Design",
+    title: "UI/UX & Design",
+    description: "Visual hierarchy, Figma Auto-Layout, wireframing, and design systems.",
+    subSkills: ["UI/UX & Figma", "Responsive UI"],
+  },
+  {
+    id: "Cloud & DevOps",
+    title: "Cloud & DevOps",
+    description: "AWS S3, IAM, Azure migrations, Docker, and CI/CD.",
+    subSkills: ["Cloud & AWS", "Git & Tooling"],
+  },
+  {
+    id: "Backend & Databases",
+    title: "Backend & Databases",
+    description: "REST APIs, PostgreSQL schemas, auth, and Row-Level Security.",
+    subSkills: ["Backend & APIs"],
+  },
+  {
+    id: "Cybersecurity",
+    title: "Cybersecurity",
+    description: "OWASP Top 10, authentication vs authorization, and secure coding.",
+    subSkills: ["Security Basics"],
+  },
+  {
+    id: "AI & ML",
+    title: "AI & Machine Learning",
+    description: "Data prep, train/test leakage prevention, and model evaluation.",
+    subSkills: ["ML & Python"],
+  },
+  {
+    id: "Software Dev",
+    title: "App & Software Development",
+    description: "TypeScript architecture, modular design, and automated testing.",
+    subSkills: ["Architecture & Testing", "Git & Tooling"],
+  },
+];
 
 export interface Flow {
   id: string;

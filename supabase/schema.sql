@@ -17,6 +17,7 @@ create table if not exists public.profiles (
   company_name text not null default '',
   proof_url text not null default '',
   domain_tags text[] not null default '{}',
+  target_track text,
   tour_completed boolean not null default false,
   created_at timestamptz not null default now()
 );

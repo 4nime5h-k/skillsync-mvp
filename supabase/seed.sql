@@ -4,6 +4,7 @@
 -- ============================================================================
 -- 0. NON-DESTRUCTIVE COLUMN UPGRADES
 -- ============================================================================
+alter table public.profiles add column if not exists target_track text;
 alter table public.flows add column if not exists track text not null default 'Web Development';
 alter table public.flows add column if not exists sub_skill text not null default 'General';
 alter table public.flows add column if not exists prerequisite_flow_ids uuid[] not null default '{}';
@@ -298,6 +299,60 @@ insert into public.screening_questions (id, question, options_json, correct_answ
   ('50000000-0000-0000-0000-000000000023', '[Limit Check] Why does `Promise.all([a(), b()])` fail fast if `a()` rejects while `b()` is still running?', '["Promise.all rejects immediately on the first rejection; use Promise.allSettled to await all", "JavaScript is multi-threaded", "b() is deleted from memory", "It retries a()"]'::jsonb, 'Promise.all rejects immediately on the first rejection; use Promise.allSettled to await all', 'Debugging', 'Web Development', 'JavaScript', 'limit'),
   ('50000000-0000-0000-0000-000000000024', '[Limit Check] A secret API key was committed 3 commits ago. Why is deleting the line in a new commit NOT enough?', '["The key still exists in Git commit history and must be rotated + purged", "Git automatically encrypts old commits", "GitHub deletes old commits after 1 hour", "Only .gitignore matters"]'::jsonb, 'The key still exists in Git commit history and must be rotated + purged', 'Security', 'Web Development', 'Git & Tooling', 'limit'),
   ('50000000-0000-0000-0000-000000000025', '[Limit Check] Which HTTP status code and header pattern best prevents redundant data transfer for unchanged static assets?', '["304 Not Modified with ETag / Cache-Control", "500 Internal Server Error", "201 Created with no-store", "404 Not Found"]'::jsonb, '304 Not Modified with ETag / Cache-Control', 'Architecture', 'Web Development', 'Responsive UI', 'limit')
+on conflict (id) do update set
+  question = excluded.question,
+  options_json = excluded.options_json,
+  correct_answer = excluded.correct_answer,
+  category = excluded.category,
+  track = excluded.track,
+  sub_skill = excluded.sub_skill,
+  tier = excluded.tier;
+
+-- ============================================================================
+-- 5. TRACK-SPECIFIC SCREENING QUESTIONS FOR REMAINING 6 TRACKS
+-- ============================================================================
+insert into public.screening_questions (id, question, options_json, correct_answer, category, track, sub_skill, tier) values
+  -- UI/UX & Design
+  ('50000000-0000-0000-0000-000000000101', 'Which Figma shortcut creates an Auto-Layout frame from selected layers?', '["Shift + A", "Ctrl + G", "Alt + L", "Shift + F"]'::jsonb, 'Shift + A', 'UI/UX', 'UI/UX & Design', 'UI/UX & Figma', 'core'),
+  ('50000000-0000-0000-0000-000000000102', 'What is the minimum WCAG AA contrast ratio for normal body text?', '["4.5:1", "1.5:1", "2.0:1", "12:1"]'::jsonb, '4.5:1', 'UI/UX', 'UI/UX & Design', 'UI/UX & Figma', 'core'),
+  ('50000000-0000-0000-0000-000000000103', 'Which format should UI icons be exported in for crisp web scaling?', '["SVG", "BMP", "GIF", "72dpi JPG"]'::jsonb, 'SVG', 'UI/UX', 'UI/UX & Design', 'UI/UX & Figma', 'core'),
+  ('50000000-0000-0000-0000-000000000104', 'Base spacing unit in an 8pt design system?', '["8px", "5px", "10px", "13px"]'::jsonb, '8px', 'UI/UX', 'UI/UX & Design', 'Responsive UI', 'core'),
+  ('50000000-0000-0000-0000-000000000105', '[Limit Check] Why name color tokens semantically (e.g. `surface-elevated`) instead of `gray-900`?', '["Enables theme switching without rewriting component styles", "Reduces PNG file size", "Required by HTML5", "Disables contrast checks"]'::jsonb, 'Enables theme switching without rewriting component styles', 'Design Systems', 'UI/UX & Design', 'UI/UX & Figma', 'limit'),
+
+  -- Cloud & DevOps
+  ('50000000-0000-0000-0000-000000000201', 'Which AWS service provides object storage for static assets?', '["S3", "EC2", "RDS", "IAM"]'::jsonb, 'S3', 'Cloud', 'Cloud & DevOps', 'Cloud & AWS', 'core'),
+  ('50000000-0000-0000-0000-000000000202', 'Which Azure service is the direct equivalent of AWS S3?', '["Azure Blob Storage", "Azure Functions", "Azure AD", "Azure DNS"]'::jsonb, 'Azure Blob Storage', 'Cloud', 'Cloud & DevOps', 'Cloud & AWS', 'core'),
+  ('50000000-0000-0000-0000-000000000203', 'What does a Dockerfile define?', '["Reproducible steps to build a container image", "An S3 bucket policy", "A DNS record", "A SQL schema"]'::jsonb, 'Reproducible steps to build a container image', 'DevOps', 'Cloud & DevOps', 'Cloud & AWS', 'core'),
+  ('50000000-0000-0000-0000-000000000204', 'What must NEVER be committed to a public Git repo?', '[".env secret keys", "README.md", "package.json", "Dockerfile"]'::jsonb, '.env secret keys', 'Git', 'Cloud & DevOps', 'Git & Tooling', 'core'),
+  ('50000000-0000-0000-0000-000000000205', '[Limit Check] Why avoid using the AWS root account for daily deployments?', '["Root has unrestricted access and cannot be scoped with least-privilege IAM policies", "Root cannot access S3", "Root expires after 30 days", "Root costs extra"]'::jsonb, 'Root has unrestricted access and cannot be scoped with least-privilege IAM policies', 'Security', 'Cloud & DevOps', 'Cloud & AWS', 'limit'),
+
+  -- Backend & Databases
+  ('50000000-0000-0000-0000-000000000301', 'Which HTTP status code means a resource was successfully created?', '["201", "404", "401", "500"]'::jsonb, '201', 'HTTP', 'Backend & Databases', 'Backend & APIs', 'core'),
+  ('50000000-0000-0000-0000-000000000302', 'What is the difference between 401 and 403 HTTP responses?', '["401 is unauthenticated; 403 is authenticated but forbidden", "They are identical", "403 means server crash", "401 means redirect"]'::jsonb, '401 is unauthenticated; 403 is authenticated but forbidden', 'Auth', 'Backend & Databases', 'Backend & APIs', 'core'),
+  ('50000000-0000-0000-0000-000000000303', 'What does Row-Level Security (RLS) in PostgreSQL enforce?', '["Per-row access rules at the database layer", "Frontend CSS themes", "DNS caching", "Image resizing"]'::jsonb, 'Per-row access rules at the database layer', 'Postgres', 'Backend & Databases', 'Backend & APIs', 'core'),
+  ('50000000-0000-0000-0000-000000000304', 'Why add an index on a foreign key column?', '["Speeds up JOINs and filtered lookups", "Encrypts passwords", "Deletes duplicate rows", "Compresses JSON"]'::jsonb, 'Speeds up JOINs and filtered lookups', 'Postgres', 'Backend & Databases', 'Backend & APIs', 'core'),
+  ('50000000-0000-0000-0000-000000000305', '[Limit Check] Why must a PostgreSQL RLS helper reading `profiles` inside a `profiles` policy use `SECURITY DEFINER`?', '["Prevents infinite recursion in RLS policy evaluation", "Makes SQL run in the browser", "Disables authentication", "Compresses UUIDs"]'::jsonb, 'Prevents infinite recursion in RLS policy evaluation', 'Architecture', 'Backend & Databases', 'Backend & APIs', 'limit'),
+
+  -- Cybersecurity
+  ('50000000-0000-0000-0000-000000000401', 'What prevents SQL injection in backend queries?', '["Parameterized queries / prepared statements", "Using HTTP instead of HTTPS", "Storing passwords in plaintext", "Disabling CORS"]'::jsonb, 'Parameterized queries / prepared statements', 'AppSec', 'Cybersecurity', 'Security Basics', 'core'),
+  ('50000000-0000-0000-0000-000000000402', 'Authentication vs Authorization:', '["AuthN verifies identity; AuthZ checks permissions", "Identical", "AuthZ is passwords only", "AuthN is APIs only"]'::jsonb, 'AuthN verifies identity; AuthZ checks permissions', 'AppSec', 'Cybersecurity', 'Security Basics', 'core'),
+  ('50000000-0000-0000-0000-000000000403', 'Which header/flag prevents client-side JS from reading an auth cookie?', '["HttpOnly", "SameOrigin-CSS", "Cache-Control", "ETag"]'::jsonb, 'HttpOnly', 'WebSec', 'Cybersecurity', 'Security Basics', 'core'),
+  ('50000000-0000-0000-0000-000000000404', 'What does XSS (Cross-Site Scripting) exploit?', '["Unsanitized user input rendered as executable script in the browser", "Weak DNS TTL", "Slow SQL JOINs", "Missing CSS grid"]'::jsonb, 'Unsanitized user input rendered as executable script in the browser', 'WebSec', 'Cybersecurity', 'Security Basics', 'core'),
+  ('50000000-0000-0000-0000-000000000405', '[Limit Check] Why is hashing passwords with bcrypt/Argon2 preferred over SHA-256?', '["Adaptive work factor + salt slows down GPU brute-force attacks", "SHA-256 is reversible", "bcrypt compresses passwords", "Argon2 skips salting"]'::jsonb, 'Adaptive work factor + salt slows down GPU brute-force attacks', 'Crypto', 'Cybersecurity', 'Security Basics', 'limit'),
+
+  -- AI & ML
+  ('50000000-0000-0000-0000-000000000501', 'Why fit StandardScaler ONLY on training data?', '["Prevents test-set distribution leakage", "Reduces RAM", "Python requires it", "Doubles accuracy"]'::jsonb, 'Prevents test-set distribution leakage', 'ML', 'AI & ML', 'ML & Python', 'core'),
+  ('50000000-0000-0000-0000-000000000502', 'In supervised ML, what is overfitting?', '["Model memorizes training data and generalizes poorly to unseen test data", "Model trains too fast", "Dataset has zero nulls", "Too few features"]'::jsonb, 'Model memorizes training data and generalizes poorly to unseen test data', 'ML', 'AI & ML', 'ML & Python', 'core'),
+  ('50000000-0000-0000-0000-000000000503', 'Why can accuracy mislead on a 99% negative / 1% positive dataset?', '["Predicting all negatives yields 99% accuracy while missing every positive", "Accuracy is always 0", "Python rounds down", "Requires GPUs"]'::jsonb, 'Predicting all negatives yields 99% accuracy while missing every positive', 'Metrics', 'AI & ML', 'ML & Python', 'core'),
+  ('50000000-0000-0000-0000-000000000504', 'Which Python library is standard for tabular DataFrames?', '["Pandas", "Pygame", "Flask", "BeautifulSoup"]'::jsonb, 'Pandas', 'Python', 'AI & ML', 'ML & Python', 'core'),
+  ('50000000-0000-0000-0000-000000000505', '[Limit Check] In medical screening where false negatives are costly, which metric should you prioritize?', '["Recall", "Training speed", "Model file size", "R-squared"]'::jsonb, 'Recall', 'Evaluation', 'AI & ML', 'ML & Python', 'limit'),
+
+  -- Software Dev (App & Software Development)
+  ('50000000-0000-0000-0000-000000000601', 'Why write TypeScript interfaces for API payloads?', '["Catch shape mismatches at compile time before runtime", "Make CSS faster", "Bypass database RLS", "Compress PNGs"]'::jsonb, 'Catch shape mismatches at compile time before runtime', 'TypeScript', 'Software Dev', 'Architecture & Testing', 'core'),
+  ('50000000-0000-0000-0000-000000000602', 'In Git, which command creates and switches to a new branch?', '["git checkout -b feat", "git branch feat", "git merge feat", "git status"]'::jsonb, 'git checkout -b feat', 'Git', 'Software Dev', 'Git & Tooling', 'core'),
+  ('50000000-0000-0000-0000-000000000603', 'What is the main purpose of a unit test?', '["Verify an isolated function or module behaves as expected", "Deploy to Vercel", "Style HTML buttons", "Create SQL tables"]'::jsonb, 'Verify an isolated function or module behaves as expected', 'Testing', 'Software Dev', 'Architecture & Testing', 'core'),
+  ('50000000-0000-0000-0000-000000000604', 'What does `npm run build` verify in Next.js?', '["Production bundle compilation and TypeScript checks", "Only CSS colors", "Only Git history", "Supabase billing"]'::jsonb, 'Production bundle compilation and TypeScript checks', 'Tooling', 'Software Dev', 'Git & Tooling', 'core'),
+  ('50000000-0000-0000-0000-000000000605', '[Limit Check] Why keep business logic (like tag matching) in pure functions outside React components?', '["Enables fast deterministic unit testing without mounting UI", "Prevents Tailwind from loading", "Required by browsers", "Disables TypeScript"]'::jsonb, 'Enables fast deterministic unit testing without mounting UI', 'Architecture', 'Software Dev', 'Architecture & Testing', 'limit')
 on conflict (id) do update set
   question = excluded.question,
   options_json = excluded.options_json,
