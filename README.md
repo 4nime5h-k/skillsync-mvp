@@ -1,90 +1,85 @@
-# SkillSync — Curated Learning Paths & Project-Verified Hiring Platform
+# SkillSync — Structured Learning Paths, Verified Proof & Hiring
 
-A full-stack Next.js + Supabase platform that bridges the gap between **self-taught CS learning** and **recruiter-trusted proof of skill**.
-
-Instead of passive video playlists or auto-graded MCQ certificates, SkillSync diagnoses what a learner is missing (e.g., knowing HTML/CSS/JS without knowing Figma, UI/UX, or AWS), places them at their real level, guides them through expert-curated flows built from free resources, and verifies their projects through human Expert Validators—feeding directly into a recruiter hiring pipeline.
+A full-stack **Next.js 16 + Supabase** platform connecting **Candidates**, **Expert Validators**, and **Recruiters** through diagnostic placement, `roadmap.sh`-aligned learning flows, human-verified project proofs, and badge-gated hiring.
 
 ---
 
-## Try the Demo (4 Connected Portals)
+## Live 3-Role Ecosystem
 
-Sign in at `/login` using any of the pre-seeded role accounts (**Password for all:** `SkillSync123!`):
+Sign in at `/login` using any of the pre-seeded test accounts (**Password for all:** `SkillSync123!`):
 
-| Role | Email | Portal | What You Can Test |
+| Role | Email | Portal | Highlights |
 | :--- | :--- | :--- | :--- |
-| **Candidate** | `candidate@skillsync.test` | `/candidate` | 25-question diagnostic screening, flow enrollment (3-slot limit + auto-skip), mini-tasks, GitHub activity heatmap, project defense submission, job applications, public `/u/ankit` showcase |
-| **Expert Validator** | `expert@skillsync.test` | `/expert` | Review queue with candidate screening answers & comment threads, one-click badge issuance (`Approve` / `Request Changes` / `Reject`), structured flow builder |
-| **Recruiter** | `recruiter@skillsync.test` | `/recruiter` | Post roles with domain skill tags, Kanban/stage hiring pipeline (`Applied → Hired`) with verified skill-match ratios, private notes, and candidate proof links |
-| **Admin** | `admin@skillsync.test` | `/admin` | 4-tab operations console: platform metrics, Expert/Recruiter approval queue, flow & domain moderation, user role/status management |
+| **Candidate** | `candidate@skillsync.test` | `/candidate` | 38-track diagnostic screening (25 Qs/track), live Prerequisite Roadmap, Oracle-style 5-module Flows, dedicated 80% Final Test, 24 Basic/Advanced Open Projects, Credits & Streaks, LinkedIn-style Profile, `c/` Community & Leaderboard, Badge-Gated Jobs |
+| **Expert Validator** | `expert@skillsync.test` | `/expert` | Top-1% filtered Review Queue (`Approve` / `Request Changes` / `Reject` + `+100 Credits`), `★ Refer to Recruiter`, Flow Builder & Open Projects Builder (highlighted in **Magenta**), Trust Score, `c/` Community |
+| **Recruiter** | `recruiter@skillsync.test` | `/recruiter` | Badge-gated Jobs, Sponsored Flows & Open Hiring Challenges (highlighted in **Gold**), Talent Search sorted by Rank/Badges/Credits, 6-stage Kanban Pipeline with `★ Expert Referred` pins & Validator Trust Rating, `c/` Community |
+
+*(Fresh Candidate accounts: `candidate3@skillsync.test` / `@rohan` and `candidate4@skillsync.test` / `@aarav`)*
 
 ---
 
-## Engineering & Product Highlights
+## Core Architecture & Features
 
-- **4-Role RBAC with PostgreSQL Row-Level Security (RLS):**
-  - Every table enforces database-level access policies in [`supabase/schema.sql`](supabase/schema.sql) using a `SECURITY DEFINER` helper (`public.current_user_role()`) to prevent recursive policy checks.
-  - Public `/signup` restricts self-registration to `candidate`, `expert`, and `recruiter` (`admin` cannot be self-assigned). Newly registered Experts and Recruiters start in `pending` state until approved by an Admin.
-- **Diagnostic Placement & Adaptive Flow Skipping:**
-  - Candidates complete a 25-question onboarding screening (20 auto-scored MCQs + 5 written responses saved for Expert review) plus per-flow placement checks that automatically mark earlier steps below their placed level as `skipped` while keeping them accessible for review.
-- **Human-Verified Credentials & Public Proof (`/u/[username]`):**
-  - Candidates submit a GitHub repo, optional live demo, and written architecture explanation. Expert Validators review submissions with inline comment threads; approval issues a verified credential and updates the candidate's shareable public profile.
-- **Full Recruiter Pipeline with Skill-Match Ratios:**
-  - Recruiters see each applicant's verified badge ratio against required job skills (e.g., `2/3 verified skills`), inspect approved project defenses, and trigger in-app notifications when advancing candidates across hiring stages.
-- **SSR Auth & Minimalist Design System:**
-  - Built with Next.js 16 App Router, TypeScript, Tailwind CSS v4, and `@supabase/ssr` with session refresh in [`src/proxy.ts`](src/proxy.ts) and a dark-mode-first UI with light/dark theme persistence.
+- **38 `roadmap.sh`-Aligned Tracks & Prerequisite Roadmap:**
+  - Every track serves **25 diagnostic questions** (20 Core sub-skill questions + 5 Limit-Check questions) and generates an ordered **Prerequisite Roadmap Flowchart** synced live with earned `verified_badges`, `enrollments`, and `submissions`.
+- **Oracle-Style Flows + Dedicated 80% Final Gate:**
+  - Opening any flow offers **Start Fresh (From True Basics)** or **I Already Know Stuff (Placement Check)**.
+  - Each of the **24 starter flows** has **5 sequential modules** with curated **YouTube, Official Docs, and GitHub** resources plus a 5-MCQ module quiz (`+10 Credits`).
+  - Clicking **`Take the Test`** routes to `/candidate/flows/[id]/test` for the mandatory **80% Practical Final Gate** (`+25 Credits`), unlocking Project Submission.
+- **24 Open Projects (Basic & Advanced):**
+  - Filterable by level (`Basic` / `Advanced`) and interest tags (`Next.js`, `Supabase`, `Vercel`, `Figma`, `Docker`, `Python`, etc.), each with an **Expected Build Flow** inside the drawer.
+- **Credits, Streaks & `Earn Credit` Hub:**
+  - Atomic PostgreSQL RPC (`public.award_user_credits`) updates `profiles.credits`, calculates daily `streak_days`, and logs to `credit_transactions`.
+- **LinkedIn-Style Profiles (`/candidate/profile`, `/u/[username]`):**
+  - Banner, avatar, headline, location, GitHub/LinkedIn/Portfolio/custom links, verified badges, external certificates with images, projects, applied jobs, and custom sections.
+- **Reddit-Style Domain Community (`c/uiux`, `c/frontend`, `c/cybersecurity`, etc.):**
+  - Searchable channels, upvotes, comment threads, role-colored highlights (**Magenta** for Expert Validators, **Gold** for Recruiters), and a live **Rankings Leaderboard** (`Badges × 100 + Credits + Streak × 15`).
+- **Global Search (`Cmd+K`):**
+  - Instant command palette in the top bar searching pages, flows, open projects, jobs, `c/` communities, and `/u/[username]` profiles.
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Lucide Icons
-- **Backend & Database:** Supabase (PostgreSQL, Auth, Row-Level Security, Database Triggers)
+- **Frontend & SSR:** Next.js 16.5.3 (App Router, Turbopack), React 19.3.1, TypeScript, Tailwind CSS v4, Lucide Icons
+- **Backend & Auth:** Supabase (PostgreSQL, GoTrue Auth via `@supabase/ssr`, Row-Level Security, PL/pgSQL RPC)
 - **Deployment:** Vercel
 
 ---
 
-## Database Schema Overview
+## Database Schema (`supabase/schema.sql`)
 
-Defined in [`supabase/schema.sql`](supabase/schema.sql) (15 normalized tables):
-- **Identity & Access:** `profiles` (synced via `on_auth_user_created` trigger)
-- **Curriculum:** `domains`, `flows`, `flow_steps`, `flow_end_projects`
-- **Screening & Progress:** `screening_questions`, `screening_attempts`, `enrollments`, `step_progress`
-- **Verification:** `project_submissions`, `submission_comments`, `credentials`
-- **Hiring & Alerts:** `jobs`, `applications`, `notifications`
+- **Identity & Credits:** `profiles`, `credit_transactions`, `notifications`, `messages`
+- **Curriculum & Screening:** `flows`, `flow_steps`, `flow_mcqs`, `screening_questions`, `screening_attempts`, `enrollments`, `step_progress`
+- **Projects & Verification:** `open_projects`, `open_project_submissions`, `submissions`, `verified_badges`, `custom_projects`
+- **Hiring:** `jobs`, `applications`
+- **Community:** `communities`, `community_posts`, `community_comments`, `community_upvotes`
 
 ---
 
-## Local Setup
+## Setup & Deployment (Supabase + Vercel)
 
-1. **Clone & install dependencies**
-   ```bash
-   git clone https://github.com/4nime5h-k/skillsync-mvp.git
-   cd skillsync-mvp
-   npm install
+1. **Configure Environment Variables (`.env.local` or Vercel Project Settings):**
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_publishable_or_anon_key
+   SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key # only needed for scripts/seed-users.mjs
    ```
 
-2. **Configure environment variables**
-   ```bash
-   cp .env.local.example .env.local
-   ```
-   Fill in `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (plus `SUPABASE_SERVICE_ROLE_KEY` if running the seed script).
-
-3. **Run SQL migrations & starter seed**
-   In Supabase Dashboard → **SQL Editor**, run in order:
+2. **Initialize Supabase Database:**
+   In Supabase Dashboard → **SQL Editor**, run:
    1. [`supabase/schema.sql`](supabase/schema.sql)
    2. [`supabase/seed.sql`](supabase/seed.sql)
 
-4. **Disable email confirmation for local testing**
-   In Supabase Dashboard → **Authentication → Providers → Email**, turn **Confirm email** OFF.
-
-5. **Seed the 4 test accounts & sample data**
+3. **Seed Test Accounts (Optional):**
    ```bash
    node scripts/seed-users.mjs
    ```
+   *(Turn OFF **Confirm email** under Supabase Authentication → Providers → Email for instant test logins.)*
 
-6. **Run & verify**
+4. **Verify & Run Locally:**
    ```bash
-   npm run dev          # http://localhost:3000
-   npx tsc --noEmit     # TypeScript check
-   npm run build        # Production build check
+   npm install
+   npx next typegen && npx tsc --noEmit && npm run lint && npm run build
+   npm run dev
    ```
