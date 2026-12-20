@@ -33,6 +33,7 @@ import { NotificationItem, Profile, UserRole, roleHomePath, roleLabel } from "@/
 import { SkillSyncLogo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 import { OnboardingTour } from "./onboarding-tour";
+import { CommandSearchModal } from "./command-search";
 
 type NavIconName =
   | "home"
@@ -134,6 +135,7 @@ export function PortalShell({
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [tourOpen, setTourOpen] = useState(!profile.tour_completed);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const navItems = NAV_BY_ROLE[profile.role] || NAV_BY_ROLE.candidate;
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -151,6 +153,17 @@ export function PortalShell({
         if (data) setNotifications(data as NotificationItem[]);
       });
   }, [profile.id, pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleNotificationClick = async (n: NotificationItem) => {
     setNotifOpen(false);
@@ -359,9 +372,18 @@ export function PortalShell({
               <span>{profile.credits ?? 0}</span>
               <span className="hidden text-[var(--text-muted)] sm:inline">Credits</span>
             </Link>
-            <span className="hidden items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-faint)] sm:inline-flex">
-              <Search className="h-3 w-3" /> Cmd+K
-            </span>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Global search"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+            >
+              <Search className="h-3 w-3" />
+              <span className="hidden sm:inline">Search</span>
+              <span className="hidden rounded border border-[var(--border)] px-1 text-[10px] text-[var(--text-faint)] sm:inline">
+                ⌘K
+              </span>
+            </button>
 
             {/* Live Bell Notification Dropdown */}
             <div className="relative">
@@ -435,6 +457,12 @@ export function PortalShell({
       </div>
 
       <OnboardingTour role={profile.role} open={tourOpen} onClose={handleCloseTour} />
+      <CommandSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        role={profile.role}
+        navItems={navItems.map((n) => ({ label: n.label, href: n.href }))}
+      />
     </div>
   );
 }
