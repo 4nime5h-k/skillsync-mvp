@@ -738,10 +738,10 @@ const OPEN_PROJECTS = [
 sql += `-- ============================================================================
 -- 5. 24 OPEN PROJECTS (12 BASIC + 12 ADVANCED WITH EXPECTED BUILD FLOW)
 -- ============================================================================
-insert into public.open_projects (id, title, slug, track, level, description, build_guide, tags, credits_reward, resource_url) values\n`;
+insert into public.open_projects (title, slug, track, level, description, build_guide, tags, credits_reward, resource_url) values\n`;
 sql += OPEN_PROJECTS.map(
-  (p) => `  ('${p[0]}', '${esc(p[1])}', '${esc(p[2])}', '${esc(p[3])}', '${p[4]}', '${esc(p[5])}', ${textArrSql(p[9])}, ${textArrSql(p[6])}, ${p[7]}, '${esc(p[8])}')`
-).join(",\n") + `\non conflict (id) do update set
+  (p) => `  ('${esc(p[1])}', '${esc(p[2])}', '${esc(p[3])}', '${p[4]}', '${esc(p[5])}', ${textArrSql(p[9])}, ${textArrSql(p[6])}, ${p[7]}, '${esc(p[8])}')`
+).join(",\n") + `\non conflict (slug) do update set
   title = excluded.title,
   track = excluded.track,
   level = excluded.level,
