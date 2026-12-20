@@ -19,6 +19,7 @@ export default async function CandidateHomePage() {
     { data: submissions },
     { data: badges },
     { data: jobs },
+    { data: publishedFlows },
   ] = await Promise.all([
     supabase
       .from("screening_attempts")
@@ -45,7 +46,10 @@ export default async function CandidateHomePage() {
       .select("flow_id, badge_name, flows(next_flow_ids)")
       .eq("user_id", profile.id),
     supabase.from("jobs").select("id, title, company, required_badges").eq("status", "open"),
+    supabase.from("flows").select("id").eq("status", "published"),
   ]);
+
+  const publishedFlowIds = new Set((publishedFlows || []).map((f) => String(f.id)));
 
   const earnedFlowIdsSet = new Set((badges || []).map((b) => String(b.flow_id)));
   const nextFlowIds = Array.from(
@@ -84,11 +88,16 @@ export default async function CandidateHomePage() {
 
   const liveRoadmapNodes =
     latestAttempt && Array.isArray(latestAttempt.roadmap_json)
-      ? applyLiveRoadmapStatus(latestAttempt.roadmap_json as RoadmapNode[], {
-          verifiedFlowIds,
-          completedFlowIds,
-          inReviewFlowIds,
-        })
+      ? applyLiveRoadmapStatus(
+          (latestAttempt.roadmap_json as RoadmapNode[]).filter((n) =>
+            publishedFlowIds.has(n.flowId)
+          ),
+          {
+            verifiedFlowIds,
+            completedFlowIds,
+            inReviewFlowIds,
+          }
+        )
       : [];
 
   const flowSummaries = activeEnrollments.map((enr) => {
