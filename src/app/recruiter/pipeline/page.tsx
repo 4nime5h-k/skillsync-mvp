@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ExternalLink, Star, X } from "lucide-react";
+import { Check, CheckCircle2, ExternalLink, MessageSquare, Star, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type Stage = "applied" | "shortlisted" | "interview" | "offered" | "hired" | "rejected";
@@ -47,6 +47,7 @@ export default function RecruiterPipelinePage() {
   const [subsByUser, setSubsByUser] = useState<Record<string, SubPreview[]>>({});
   const [selected, setSelected] = useState<AppRow | null>(null);
   const [note, setNote] = useState("");
+  const [noteSaved, setNoteSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -100,6 +101,7 @@ export default function RecruiterPipelinePage() {
   const openDrawer = (app: AppRow) => {
     setSelected(app);
     setNote(app.private_note || "");
+    setNoteSaved(false);
   };
 
   const moveStage = async (app: AppRow, nextStage: Stage) => {
@@ -123,6 +125,7 @@ export default function RecruiterPipelinePage() {
   const savePrivateNote = async () => {
     if (!selected) return;
     setSaving(true);
+    setNoteSaved(false);
     const supabase = createClient();
     await supabase
       .from("applications")
@@ -130,6 +133,7 @@ export default function RecruiterPipelinePage() {
       .eq("id", selected.id);
     setSelected({ ...selected, private_note: note });
     setSaving(false);
+    setNoteSaved(true);
     await load();
   };
 
@@ -244,13 +248,21 @@ export default function RecruiterPipelinePage() {
                   Applied for {selected.jobs?.title}
                 </p>
                 {selected.profiles?.username && (
-                  <Link
-                    href={`/u/${selected.profiles.username}`}
-                    target="_blank"
-                    className="mt-1 inline-flex items-center gap-1 font-mono text-[12px] text-[var(--accent)] hover:underline"
-                  >
-                    /u/{selected.profiles.username} <ExternalLink className="h-3 w-3" />
-                  </Link>
+                  <div className="mt-1 flex flex-wrap items-center gap-3">
+                    <Link
+                      href={`/u/${selected.profiles.username}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 font-mono text-[12px] text-[var(--accent)] hover:underline"
+                    >
+                      /u/{selected.profiles.username} <ExternalLink className="h-3 w-3" />
+                    </Link>
+                    <Link
+                      href="/recruiter/messages"
+                      className="inline-flex items-center gap-1 text-[12px] text-[#F59E0B] hover:underline"
+                    >
+                      <MessageSquare className="h-3 w-3" /> Message Candidate
+                    </Link>
+                  </div>
                 )}
               </div>
 
@@ -379,14 +391,21 @@ export default function RecruiterPipelinePage() {
                   placeholder="Internal interview notes..."
                   className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[13px] outline-none"
                 />
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={savePrivateNote}
-                  className="h-8 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
-                >
-                  Save Note
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={savePrivateNote}
+                    className="h-8 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                  >
+                    Save Note
+                  </button>
+                  {noteSaved && (
+                    <span className="inline-flex items-center gap-1 text-[12px] text-[#27A644]">
+                      <Check className="h-3.5 w-3.5" /> Saved
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>

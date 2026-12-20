@@ -198,11 +198,22 @@ export default function ExpertReviewsPage() {
         .eq("id", existingApp.id);
     }
 
-    if (job?.recruiter_id) {
+    let targetRecruiterId = job?.recruiter_id || null;
+    if (!targetRecruiterId) {
+      const { data: recProf } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("role", "recruiter")
+        .limit(1)
+        .maybeSingle();
+      targetRecruiterId = recProf?.id || null;
+    }
+
+    if (targetRecruiterId) {
       await supabase.from("notifications").insert({
-        user_id: job.recruiter_id,
+        user_id: targetRecruiterId,
         title: `★ Expert Referral: ${selected.profiles?.full_name || selected.profiles?.username}`,
-        body: referralNote.trim() || `Recommended for ${job.title}`,
+        body: referralNote.trim() || `Recommended for ${job?.title || "Open Role"}`,
         target_url: "/recruiter/pipeline",
       });
     }

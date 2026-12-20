@@ -14,6 +14,12 @@ interface StepDraft {
   description: string;
 }
 
+interface McqDraft {
+  question: string;
+  optionsText: string;
+  correct_answer: string;
+}
+
 export default function RecruiterFlowsPage() {
   const [flows, setFlows] = useState<Flow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,7 +37,11 @@ export default function RecruiterFlowsPage() {
   const [steps, setSteps] = useState<StepDraft[]>([
     { title: "Module 1: Core Role Foundations", level: "beginner", resource_label: "roadmap.sh", resource_url: "https://roadmap.sh", description: "Master the fundamentals our team looks for." },
   ]);
+  const [mcqs, setMcqs] = useState<McqDraft[]>([
+    { question: "", optionsText: "Option A, Option B, Option C, Option D", correct_answer: "Option A" },
+  ]);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = async () => {
     const supabase = createClient();
@@ -63,16 +73,19 @@ export default function RecruiterFlowsPage() {
     setSteps([
       { title: "Module 1: Core Role Foundations", level: "beginner", resource_label: "roadmap.sh", resource_url: "https://roadmap.sh", description: "Master the fundamentals our team looks for." },
     ]);
+    setMcqs([
+      { question: "", optionsText: "Option A, Option B, Option C, Option D", correct_answer: "Option A" },
+    ]);
+    setSaveError(null);
     setDrawerOpen(true);
   };
 
   const openEdit = async (flow: Flow) => {
     const supabase = createClient();
-    const { data: stepRows } = await supabase
-      .from("flow_steps")
-      .select("*")
-      .eq("flow_id", flow.id)
-      .order("step_order");
+    const [{ data: stepRows }, { data: mcqRows }] = await Promise.all([
+      supabase.from("flow_steps").select("*").eq("flow_id", flow.id).order("step_order"),
+      supabase.from("flow_mcqs").select("*").eq("flow_id", flow.id),
+    ]);
 
     setEditingFlowId(flow.id);
     setTitle(flow.title);
@@ -94,6 +107,16 @@ export default function RecruiterFlowsPage() {
           }))
         : [{ title: "", level: "beginner", resource_label: "", resource_url: "", description: "" }]
     );
+    setMcqs(
+      mcqRows && mcqRows.length > 0
+        ? mcqRows.map((m) => ({
+            question: m.question,
+            optionsText: ((m.options_json as string[]) || []).join(", "),
+            correct_answer: m.correct_answer,
+          }))
+        : [{ question: "", optionsText: "Option A, Option B, Option C, Option D", correct_answer: "Option A" }]
+    );
+    setSaveError(null);
     setDrawerOpen(true);
   };
 
@@ -132,8 +155,9 @@ export default function RecruiterFlowsPage() {
         })
         .eq("id", flowId);
       await supabase.from("flow_steps").delete().eq("flow_id", flowId);
+      await supabase.from("flow_mcqs").delete().eq("flow_id", flowId);
     } else {
-      const { data: inserted } = await supabase
+      const { data: inserted, error: insErr } = await supabase
         .from("flows")
         .insert({
           author_id: user.id,
@@ -151,6 +175,11 @@ export default function RecruiterFlowsPage() {
         })
         .select("id")
         .single();
+      if (insErr) {
+        setSaveError(insErr.message);
+        setSaving(false);
+        return;
+      }
       flowId = inserted?.id || null;
     }
 
@@ -166,6 +195,22 @@ export default function RecruiterFlowsPage() {
             resource_label: s.resource_label.trim() || "Docs",
             resource_url: s.resource_url.trim(),
             description: s.description.trim(),
+          }))
+        );
+      }
+
+      const validMcqs = mcqs.filter((m) => m.question.trim() && m.correct_answer.trim());
+      if (validMcqs.length > 0) {
+        await supabase.from("flow_mcqs").insert(
+          validMcqs.map((m) => ({
+            flow_id: flowId,
+            step_id: null,
+            question: m.question.trim(),
+            options_json: m.optionsText
+              .split(",")
+              .map((o) => o.trim())
+              .filter(Boolean),
+            correct_answer: m.correct_answer.trim(),
           }))
         );
       }
@@ -414,6 +459,61 @@ export default function RecruiterFlowsPage() {
                   </div>
                 ))}
               </div>
+
+              <div className="space-y-2 border-t border-[var(--border)] pt-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold">Final Test MCQs ({mcqs.length})</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMcqs((p) => [
+                        ...p,
+                        { question: "", optionsText: "Option A, Option B, Option C, Option D", correct_answer: "Option A" },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 text-[12px] text-[var(--accent)]"
+                  >
+                    <Plus className="h-3 w-3" /> Add MCQ
+                  </button>
+                </div>
+                {mcqs.map((m, idx) => (
+                  <div key={idx} className="space-y-2 rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3">
+                    <input
+                      type="text"
+                      placeholder={`Question ${idx + 1}`}
+                      value={m.question}
+                      onChange={(e) =>
+                        setMcqs((p) => p.map((x, i) => (i === idx ? { ...x, question: e.target.value } : x)))
+                      }
+                      className="h-8 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px]"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Comma-separated options"
+                      value={m.optionsText}
+                      onChange={(e) =>
+                        setMcqs((p) => p.map((x, i) => (i === idx ? { ...x, optionsText: e.target.value } : x)))
+                      }
+                      className="h-8 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px]"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Exact correct answer"
+                      value={m.correct_answer}
+                      onChange={(e) =>
+                        setMcqs((p) => p.map((x, i) => (i === idx ? { ...x, correct_answer: e.target.value } : x)))
+                      }
+                      className="h-8 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px]"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {saveError && (
+                <p className="rounded-[6px] border border-[#EB5757]/30 bg-[#EB5757]/10 p-2.5 text-[12px] text-[#EB5757]">
+                  {saveError}
+                </p>
+              )}
 
               <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
                 <button

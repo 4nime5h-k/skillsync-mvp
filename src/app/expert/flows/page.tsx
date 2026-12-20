@@ -45,6 +45,7 @@ export default function ExpertFlowsPage() {
     { question: "", optionsText: "Option A, Option B, Option C, Option D", correct_answer: "Option A" },
   ]);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = async () => {
     const supabase = createClient();
@@ -133,18 +134,19 @@ export default function ExpertFlowsPage() {
     } = await supabase.auth.getUser();
     if (!user) return;
 
+    setSaveError(null);
     const cleanSlug =
       slug.trim() ||
-      title
+      `${title
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
+        .replace(/^-|-$/g, "")}${editingFlowId ? "" : `-${Date.now().toString().slice(-4)}`}`;
 
     let flowId = editingFlowId;
 
     if (flowId) {
-      await supabase
+      const { error: updErr } = await supabase
         .from("flows")
         .update({
           title: title.trim(),
@@ -163,10 +165,16 @@ export default function ExpertFlowsPage() {
         })
         .eq("id", flowId);
 
+      if (updErr) {
+        setSaveError(updErr.message);
+        setSaving(false);
+        return;
+      }
+
       await supabase.from("flow_steps").delete().eq("flow_id", flowId);
       await supabase.from("flow_mcqs").delete().eq("flow_id", flowId);
     } else {
-      const { data: inserted } = await supabase
+      const { data: inserted, error: insErr } = await supabase
         .from("flows")
         .insert({
           author_id: user.id,
@@ -187,6 +195,11 @@ export default function ExpertFlowsPage() {
         })
         .select("id")
         .single();
+      if (insErr) {
+        setSaveError(insErr.message);
+        setSaving(false);
+        return;
+      }
       flowId = inserted?.id || null;
     }
 
@@ -632,6 +645,12 @@ export default function ExpertFlowsPage() {
                   </div>
                 ))}
               </div>
+
+              {saveError && (
+                <p className="rounded-[6px] border border-[#EB5757]/30 bg-[#EB5757]/10 p-2.5 text-[12px] text-[#EB5757]">
+                  {saveError}
+                </p>
+              )}
 
               <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
                 <button
