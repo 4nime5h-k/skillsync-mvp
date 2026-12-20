@@ -30,4 +30,8 @@ export async function awardCreditsAndStreak(
       })
       .eq("id", userId);
   }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("skillsync-profile-updated"));
+  }
 }

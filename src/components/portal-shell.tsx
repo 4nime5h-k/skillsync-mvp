@@ -141,6 +141,8 @@ export function PortalShell({
   const [tourOpen, setTourOpen] = useState(!profile.tour_completed);
   const [searchOpen, setSearchOpen] = useState(false);
   const [earnOpen, setEarnOpen] = useState(false);
+  const [liveCredits, setLiveCredits] = useState<number>(profile.credits ?? 0);
+  const [liveStreak, setLiveStreak] = useState<number>(profile.streak_days ?? 0);
 
   const navItems = NAV_BY_ROLE[profile.role] || NAV_BY_ROLE.candidate;
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -158,6 +160,28 @@ export function PortalShell({
         if (data) setNotifications(data as NotificationItem[]);
       });
   }, [profile.id, pathname]);
+
+  useEffect(() => {
+    const syncStats = () => {
+      if (profile.role !== "candidate") return;
+      const supabase = createClient();
+      supabase
+        .from("profiles")
+        .select("credits, streak_days")
+        .eq("id", profile.id)
+        .single()
+        .then(({ data }) => {
+          if (data) {
+            setLiveCredits(data.credits ?? 0);
+            setLiveStreak(data.streak_days ?? 0);
+          }
+        });
+    };
+
+    syncStats();
+    window.addEventListener("skillsync-profile-updated", syncStats);
+    return () => window.removeEventListener("skillsync-profile-updated", syncStats);
+  }, [profile.id, profile.role, pathname]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -361,25 +385,27 @@ export function PortalShell({
           </div>
 
           <div className="flex items-center gap-2">
-            <span
-              title="Daily learning streak"
-              className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[11px] font-medium text-[var(--text)]"
-            >
-              <Flame className="h-3.5 w-3.5 text-[#F97316]" />
-              <span>{profile.streak_days ?? 0}d</span>
-            </span>
-            <Link
-              href={profile.role === "candidate" ? "/candidate/credits" : roleHomePath(profile.role)}
-              title="SkillSync Credit Score"
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
-            >
-              <Coins className="h-3.5 w-3.5 text-[#10B981]" />
-              <span>{profile.credits ?? 0}</span>
-              <span className="hidden text-[var(--text-muted)] sm:inline">Credits</span>
-            </Link>
-
             {profile.role === "candidate" && (
-              <div className="relative">
+              <>
+                <Link
+                  href="/candidate/credits"
+                  title="Daily learning streak"
+                  className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-mono text-[11px] font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
+                >
+                  <Flame className="h-3.5 w-3.5 text-[#F97316]" />
+                  <span>{liveStreak}d</span>
+                </Link>
+                <Link
+                  href="/candidate/credits"
+                  title="SkillSync Credit Score"
+                  className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
+                >
+                  <Coins className="h-3.5 w-3.5 text-[#10B981]" />
+                  <span>{liveCredits}</span>
+                  <span className="hidden text-[var(--text-muted)] sm:inline">Credits</span>
+                </Link>
+
+                <div className="relative">
                 <button
                   type="button"
                   onClick={() => setEarnOpen((o) => !o)}
@@ -455,6 +481,7 @@ export function PortalShell({
                   </div>
                 )}
               </div>
+              </>
             )}
             <button
               type="button"
@@ -526,13 +553,14 @@ export function PortalShell({
               )}
             </div>
 
-            {/* Avatar Pill */}
-            <div
-              title={profile.email}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] font-mono text-[11px] font-medium text-[var(--text-secondary)]"
+            {/* Profile Avatar Button */}
+            <Link
+              href={`/${profile.role}/profile`}
+              title={`Open ${roleLabel(profile.role)} Profile (${profile.email})`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] font-mono text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
             >
               {initials}
-            </div>
+            </Link>
           </div>
         </header>
 
