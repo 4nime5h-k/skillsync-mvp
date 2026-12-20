@@ -119,7 +119,11 @@ export default function BrowseFlowsPage() {
             <div
               key={flow.id}
               className={`flex flex-col justify-between rounded-[12px] border bg-[var(--surface)] p-5 ${
-                flow.is_expert_designed ? "border-[#D946EF]/45" : "border-[var(--border)]"
+                flow.is_expert_designed
+                  ? "border-[#D946EF]/45"
+                  : flow.is_recruiter_designed
+                  ? "border-[#F59E0B]/45"
+                  : "border-[var(--border)]"
               }`}
             >
               <div>
@@ -131,6 +135,11 @@ export default function BrowseFlowsPage() {
                     {flow.is_expert_designed && (
                       <span className="rounded-full border border-[#D946EF]/40 bg-[#D946EF]/15 px-2 py-0.5 text-[11px] font-medium text-[#D946EF]">
                         Designed by Expert Validator
+                      </span>
+                    )}
+                    {flow.is_recruiter_designed && (
+                      <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2 py-0.5 text-[11px] font-medium text-[#F59E0B]">
+                        Sponsored by Recruiter
                       </span>
                     )}
                     {(flow.level_tier ?? 1) > 1 && (

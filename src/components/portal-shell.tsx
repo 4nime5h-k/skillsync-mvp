@@ -109,6 +109,8 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Jobs", href: "/recruiter/jobs", icon: "jobs" },
     { label: "Pipeline", href: "/recruiter/pipeline", icon: "pipeline" },
     { label: "Talent Search", href: "/recruiter/talent", icon: "search" },
+    { label: "Sponsored Flows", href: "/recruiter/flows", icon: "flows" },
+    { label: "Open Challenges", href: "/recruiter/open-projects", icon: "openProjects" },
     { label: "Community", href: "/recruiter/community", icon: "community" },
     { label: "Messages", href: "/recruiter/messages", icon: "messages" },
     { label: "Company Profile", href: "/recruiter/profile", icon: "company" },

@@ -186,7 +186,11 @@ export default function OpenProjectsPage() {
             <div
               key={p.id}
               className={`flex flex-col justify-between rounded-[12px] border bg-[var(--surface)] p-5 ${
-                p.is_expert_designed ? "border-[#D946EF]/50" : "border-[var(--border)]"
+                p.is_expert_designed
+                  ? "border-[#D946EF]/50"
+                  : p.is_recruiter_designed
+                  ? "border-[#F59E0B]/50"
+                  : "border-[var(--border)]"
               }`}
             >
               <div>
@@ -204,6 +208,11 @@ export default function OpenProjectsPage() {
                     {p.is_expert_designed && (
                       <span className="rounded-full border border-[#D946EF]/40 bg-[#D946EF]/15 px-2 py-0.5 text-[10px] font-medium text-[#D946EF]">
                         Designed by Expert Validator
+                      </span>
+                    )}
+                    {p.is_recruiter_designed && (
+                      <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2 py-0.5 text-[10px] font-medium text-[#F59E0B]">
+                        Sponsored by Recruiter
                       </span>
                     )}
                   </div>

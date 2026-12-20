@@ -1,0 +1,407 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  Building2,
+  Check,
+  Edit3,
+  ExternalLink,
+  FolderGit2,
+  Globe,
+  Link2,
+  MapPin,
+  X,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { Profile, UserRole } from "@/lib/types";
+import { TagPicker } from "./tag-picker";
+
+const AVATAR_STYLES: Record<string, string> = {
+  "avatar-1": "bg-[#5E6AD2] text-white",
+  "avatar-2": "bg-[#27A644] text-white",
+  "avatar-3": "bg-[#F59E0B] text-[#08090A]",
+  "avatar-4": "bg-[#38BDF8] text-[#08090A]",
+  "avatar-5": "bg-[#D946EF] text-white",
+};
+
+export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" | "recruiter"> }) {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [editOpen, setEditOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+
+  const [fullName, setFullName] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [location, setLocation] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [bannerUrl, setBannerUrl] = useState("");
+  const [bio, setBio] = useState("");
+  const [avatarId, setAvatarId] = useState(role === "expert" ? "avatar-5" : "avatar-3");
+  const [proofUrl, setProofUrl] = useState("");
+  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [domainTags, setDomainTags] = useState<string[]>([]);
+
+  const load = async () => {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+    const p = data as Profile | null;
+    if (p) {
+      setProfile(p);
+      setFullName(p.full_name || "");
+      setHeadline(p.headline || "");
+      setLocation(p.location || "");
+      setCompanyName(p.company_name || "");
+      setBannerUrl(p.banner_url || "");
+      setBio(p.bio || "");
+      setAvatarId(p.avatar_id || (role === "expert" ? "avatar-5" : "avatar-3"));
+      setProofUrl(p.proof_url || "");
+      setLinkedinUrl(p.linkedin_url || "");
+      setWebsiteUrl(p.website_url || "");
+      setDomainTags(p.domain_tags || []);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void load();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+    setSaving(true);
+    setSavedMsg(null);
+    const supabase = createClient();
+    await supabase
+      .from("profiles")
+      .update({
+        full_name: fullName.trim(),
+        headline: headline.trim(),
+        location: location.trim(),
+        company_name: companyName.trim(),
+        banner_url: bannerUrl.trim(),
+        bio: bio.trim(),
+        avatar_id: avatarId,
+        proof_url: proofUrl.trim(),
+        linkedin_url: linkedinUrl.trim(),
+        website_url: websiteUrl.trim(),
+        domain_tags: domainTags,
+      })
+      .eq("id", profile.id);
+
+    setSaving(false);
+    setEditOpen(false);
+    setSavedMsg("Profile saved.");
+    await load();
+  };
+
+  if (loading || !profile) {
+    return <p className="text-[13px] text-[var(--text-muted)]">Loading profile...</p>;
+  }
+
+  const isExpert = role === "expert";
+  const accentBorder = isExpert ? "border-[#D946EF]/45" : "border-[#F59E0B]/45";
+  const accentPill = isExpert
+    ? "border-[#D946EF]/40 bg-[#D946EF]/15 text-[#D946EF]"
+    : "border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]";
+
+  const initials = (profile.full_name || profile.company_name || profile.username || "U")
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      {savedMsg && (
+        <div className="flex items-center gap-2 rounded-[8px] border border-[#27A644]/30 bg-[#27A644]/10 px-4 py-2.5 text-[12px] text-[#27A644]">
+          <Check className="h-3.5 w-3.5" /> {savedMsg}
+        </div>
+      )}
+
+      <section className={`overflow-hidden rounded-[12px] border bg-[var(--surface)] ${accentBorder}`}>
+        <div className="relative h-36 w-full border-b border-[var(--border)] bg-[var(--surface-elevated)]">
+          {profile.banner_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={profile.banner_url} alt="Profile banner" className="h-full w-full object-cover" />
+          ) : (
+            <div
+              className={`h-full w-full ${
+                isExpert
+                  ? "bg-[radial-gradient(circle_at_top_right,rgba(217,70,239,0.22),transparent_60%)]"
+                  : "bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.22),transparent_60%)]"
+              }`}
+            />
+          )}
+        </div>
+
+        <div className="px-6 pb-6">
+          <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
+            <div
+              className={`relative z-10 flex h-20 w-20 items-center justify-center rounded-full border-4 border-[var(--surface)] text-[22px] font-semibold shadow-sm ${
+                AVATAR_STYLES[profile.avatar_id] || AVATAR_STYLES["avatar-1"]
+              }`}
+            >
+              {initials}
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${accentPill}`}>
+                {isExpert ? "Expert Validator" : "Recruiter"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+              >
+                <Edit3 className="h-3.5 w-3.5" /> Edit Profile
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <h1 className="text-[22px] font-semibold tracking-[-0.015em]">
+              {profile.full_name || profile.username}
+            </h1>
+            <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
+              {profile.headline ||
+                (isExpert
+                  ? "Domain Expert Validator on SkillSync"
+                  : `Technical Recruiter at ${profile.company_name || "SkillSync Partner"}`)}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-[12px] text-[var(--text-muted)]">
+              {profile.company_name && (
+                <span className="inline-flex items-center gap-1">
+                  <Building2 className="h-3.5 w-3.5" /> {profile.company_name}
+                </span>
+              )}
+              {profile.location && (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5" /> {profile.location}
+                </span>
+              )}
+              <span className="font-mono text-[11px] text-[var(--text-faint)]">@{profile.username}</span>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {profile.proof_url && (
+                <a
+                  href={profile.proof_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[12px] hover:border-[var(--border-strong)]"
+                >
+                  <FolderGit2 className="h-3.5 w-3.5 text-[var(--text-muted)]" /> GitHub / Proof{" "}
+                  <ExternalLink className="h-3 w-3 text-[var(--text-faint)]" />
+                </a>
+              )}
+              {profile.linkedin_url && (
+                <a
+                  href={profile.linkedin_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[12px] hover:border-[var(--border-strong)]"
+                >
+                  <Link2 className="h-3.5 w-3.5 text-[#38BDF8]" /> LinkedIn{" "}
+                  <ExternalLink className="h-3 w-3 text-[var(--text-faint)]" />
+                </a>
+              )}
+              {profile.website_url && (
+                <a
+                  href={profile.website_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[12px] hover:border-[var(--border-strong)]"
+                >
+                  <Globe className="h-3.5 w-3.5 text-[#10B981]" /> Website{" "}
+                  <ExternalLink className="h-3 w-3 text-[var(--text-faint)]" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
+        <h2 className="text-[15px] font-semibold">About</h2>
+        <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-[var(--text-secondary)]">
+          {profile.bio || "Add a short summary about your domain expertise or hiring focus."}
+        </p>
+        {(profile.domain_tags || []).length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {profile.domain_tags.map((t) => (
+              <span
+                key={t}
+                className="rounded-[5px] border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]"
+              >
+                {t}
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {editOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[1px]">
+          <div className="h-full w-full max-w-[540px] overflow-y-auto border-l border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-4">
+              <h2 className="text-[18px] font-semibold">
+                Edit {isExpert ? "Expert Validator" : "Recruiter"} Profile
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                className="rounded-[6px] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} className="mt-5 space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">Full Name</label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">Company / Studio</label>
+                  <input
+                    type="text"
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">Headline</label>
+                  <input
+                    type="text"
+                    value={headline}
+                    onChange={(e) => setHeadline(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">Location</label>
+                  <input
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium">Banner Image URL</label>
+                <input
+                  type="url"
+                  value={bannerUrl}
+                  onChange={(e) => setBannerUrl(e.target.value)}
+                  placeholder="https://images.unsplash.com/..."
+                  className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12px] font-medium">Avatar Color</label>
+                <div className="flex gap-2">
+                  {Object.keys(AVATAR_STYLES).map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setAvatarId(id)}
+                      className={`h-8 w-8 rounded-full border-2 ${AVATAR_STYLES[id]} ${
+                        avatarId === id ? "border-[var(--text)] scale-110" : "border-transparent opacity-70"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium">About</label>
+                <textarea
+                  rows={3}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-2.5 text-[13px] outline-none"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">GitHub / Proof URL</label>
+                  <input
+                    type="url"
+                    value={proofUrl}
+                    onChange={(e) => setProofUrl(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">LinkedIn URL</label>
+                  <input
+                    type="url"
+                    value={linkedinUrl}
+                    onChange={(e) => setLinkedinUrl(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">Website</label>
+                  <input
+                    type="url"
+                    value={websiteUrl}
+                    onChange={(e) => setWebsiteUrl(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12px] font-medium">Domain Tags</label>
+                <TagPicker selected={domainTags} onChange={setDomainTags} />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setEditOpen(false)}
+                  className="h-9 rounded-[6px] border border-[var(--border)] px-3.5 text-[13px] text-[var(--text-muted)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="h-9 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+                >
+                  {saving ? "Saving..." : "Save Profile"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ExternalLink, MessageSquare, Search, Star } from "lucide-react";
+import { CheckCircle2, Coins, ExternalLink, Flame, MessageSquare, Search, Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { TagPicker } from "@/components/tag-picker";
 
@@ -11,6 +11,8 @@ interface CandidateCard {
   full_name: string;
   username: string;
   bio: string;
+  credits: number;
+  streak_days: number;
   badges: string[];
   tags: string[];
   isReferred: boolean;
@@ -30,7 +32,7 @@ export default function RecruiterTalentSearchPage() {
       const supabase = createClient();
       const [{ data: profs }, { data: badges }, { data: subs }, { data: flows }] =
         await Promise.all([
-          supabase.from("profiles").select("id, full_name, username, bio").eq("role", "candidate"),
+          supabase.from("profiles").select("id, full_name, username, bio, credits, streak_days").eq("role", "candidate"),
           supabase.from("verified_badges").select("user_id, badge_name"),
           supabase.from("submissions").select("user_id, tags, is_referred").eq("status", "approved"),
           supabase.from("flows").select("badge_name"),
@@ -50,15 +52,25 @@ export default function RecruiterTalentSearchPage() {
         if (s.is_referred) refMap[s.user_id] = true;
       }
 
-      const list: CandidateCard[] = ((profs as { id: string; full_name: string; username: string; bio: string }[]) || []).map((p) => ({
-        id: p.id,
-        full_name: p.full_name,
-        username: p.username,
-        bio: p.bio,
-        badges: badgeMap[p.id] || [],
-        tags: Array.from(tagMap[p.id] || []),
-        isReferred: Boolean(refMap[p.id]),
-      }));
+      const list: CandidateCard[] = ((profs as { id: string; full_name: string; username: string; bio: string; credits?: number; streak_days?: number }[]) || [])
+        .map((p) => ({
+          id: p.id,
+          full_name: p.full_name,
+          username: p.username,
+          bio: p.bio,
+          credits: p.credits ?? 0,
+          streak_days: p.streak_days ?? 0,
+          badges: badgeMap[p.id] || [],
+          tags: Array.from(tagMap[p.id] || []),
+          isReferred: Boolean(refMap[p.id]),
+        }))
+        .sort(
+          (a, b) =>
+            b.badges.length * 100 +
+            b.credits +
+            b.streak_days * 15 -
+            (a.badges.length * 100 + a.credits + a.streak_days * 15)
+        );
 
       setCandidates(list);
       setAvailableBadges(
@@ -167,11 +179,19 @@ export default function RecruiterTalentSearchPage() {
                     <h2 className="text-[15px] font-semibold">{c.full_name || c.username}</h2>
                     <p className="font-mono text-[11px] text-[var(--text-faint)]">@{c.username}</p>
                   </div>
-                  {c.isReferred && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#5E6AD2]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#5E6AD2]">
-                      <Star className="h-3 w-3" /> ★ Referred
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[#10B981]">
+                      <Coins className="h-3 w-3" /> {c.credits} cr
                     </span>
-                  )}
+                    <span className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[#F97316]">
+                      <Flame className="h-3 w-3" /> {c.streak_days}d
+                    </span>
+                    {c.isReferred && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#D946EF]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#D946EF]">
+                        <Star className="h-3 w-3" /> ★ Expert Referred
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {c.bio && (

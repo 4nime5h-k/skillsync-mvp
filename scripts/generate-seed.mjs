@@ -272,6 +272,7 @@ alter table public.flows add column if not exists prerequisite_flow_ids uuid[] n
 alter table public.flows add column if not exists next_flow_ids uuid[] not null default '{}';
 alter table public.flows add column if not exists level_tier integer not null default 1;
 alter table public.flows add column if not exists is_expert_designed boolean not null default false;
+alter table public.flows add column if not exists is_recruiter_designed boolean not null default false;
 alter table public.flows add column if not exists is_paid boolean not null default false;
 alter table public.flows add column if not exists price_usd integer not null default 0;
 
@@ -309,6 +310,7 @@ create table if not exists public.open_projects (
 
 alter table public.open_projects add column if not exists author_id uuid references public.profiles(id) on delete set null;
 alter table public.open_projects add column if not exists is_expert_designed boolean not null default false;
+alter table public.open_projects add column if not exists is_recruiter_designed boolean not null default false;
 alter table public.open_projects add column if not exists build_guide text[] not null default '{}';
 alter table public.open_projects drop constraint if exists open_projects_level_check;
 alter table public.open_projects add constraint open_projects_level_check check (level in ('basic', 'advanced', 'beginner', 'intermediate'));

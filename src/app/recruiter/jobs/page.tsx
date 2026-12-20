@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Edit3, Plus, X } from "lucide-react";
+import { Check, Edit3, Plus, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { TagPicker } from "@/components/tag-picker";
 
@@ -150,6 +150,12 @@ export default function RecruiterJobsPage() {
     await load();
   };
 
+  const deleteJob = async (id: string) => {
+    const supabase = createClient();
+    await supabase.from("jobs").delete().eq("id", id);
+    await load();
+  };
+
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading jobs...</p>;
 
   return (
@@ -175,11 +181,14 @@ export default function RecruiterJobsPage() {
         {jobs.map((job) => (
           <div
             key={job.id}
-            className="flex flex-col justify-between gap-4 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 sm:flex-row sm:items-center"
+            className="flex flex-col justify-between gap-4 rounded-[12px] border border-[#F59E0B]/45 bg-[var(--surface)] p-5 sm:flex-row sm:items-center"
           >
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[15px] font-semibold">{job.title}</span>
+                <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2 py-0.5 text-[10px] font-medium text-[#F59E0B]">
+                  Recruiter Direct
+                </span>
                 <span
                   className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase ${
                     job.status === "open"
@@ -231,6 +240,13 @@ export default function RecruiterJobsPage() {
                 className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
               >
                 <Edit3 className="h-3 w-3" /> Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteJob(job.id)}
+                className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
+              >
+                <Trash2 className="h-3 w-3" /> Remove
               </button>
             </div>
           </div>

@@ -410,7 +410,13 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                 return (
                   <article
                     key={post.id}
-                    className="flex gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4"
+                    className={`flex gap-3 rounded-[12px] border bg-[var(--surface)] p-4 ${
+                      author?.role === "expert"
+                        ? "border-[#D946EF]/45"
+                        : author?.role === "recruiter"
+                        ? "border-[#F59E0B]/45"
+                        : "border-[var(--border)]"
+                    }`}
                   >
                     {/* Upvote Column */}
                     <div className="flex flex-col items-center gap-1 pt-0.5">
@@ -448,7 +454,15 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                           </Link>
                         )}
                         {author && (
-                          <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px]">
+                          <span
+                            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                              author.role === "expert"
+                                ? "border-[#D946EF]/40 bg-[#D946EF]/15 text-[#D946EF]"
+                                : author.role === "recruiter"
+                                ? "border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]"
+                                : "border-[var(--border)] bg-[var(--bg)]"
+                            }`}
+                          >
                             {roleLabel(author.role)}
                           </span>
                         )}

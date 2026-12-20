@@ -66,6 +66,7 @@ export interface Flow {
   next_flow_ids?: string[];
   level_tier?: number;
   is_expert_designed?: boolean;
+  is_recruiter_designed?: boolean;
   is_paid?: boolean;
   price_usd?: number;
   description: string;
@@ -80,6 +81,7 @@ export interface OpenProject {
   id: string;
   author_id?: string | null;
   is_expert_designed?: boolean;
+  is_recruiter_designed?: boolean;
   title: string;
   slug: string;
   track: string;
