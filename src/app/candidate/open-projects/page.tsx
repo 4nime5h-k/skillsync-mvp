@@ -38,7 +38,7 @@ export default function OpenProjectsPage() {
     } = await supabase.auth.getUser();
 
     const [{ data: projs }, { data: subs }] = await Promise.all([
-      supabase.from("open_projects").select("*").order("created_at"),
+      supabase.from("open_projects").select("*").order("title"),
       user
         ? supabase.from("open_project_submissions").select("*").eq("user_id", user.id)
         : Promise.resolve({ data: [] }),

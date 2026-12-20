@@ -227,9 +227,9 @@ export default function CandidateProfilePage() {
 
         {/* Avatar + Header Info */}
         <div className="px-6 pb-6">
-          <div className="-mt-11 flex flex-wrap items-end justify-between gap-4">
+          <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
             <div
-              className={`flex h-22 w-22 items-center justify-center rounded-full border-4 border-[var(--surface)] text-[22px] font-semibold ${
+              className={`relative z-10 flex h-20 w-20 items-center justify-center rounded-full border-4 border-[var(--surface)] text-[22px] font-semibold shadow-sm ${
                 AVATAR_STYLES[profile.avatar_id] || AVATAR_STYLES["avatar-1"]
               }`}
             >
