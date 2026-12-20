@@ -46,6 +46,8 @@ alter table public.screening_attempts add column if not exists roadmap_json json
 
 create table if not exists public.open_projects (
   id uuid primary key default gen_random_uuid(),
+  author_id uuid references public.profiles(id) on delete set null,
+  is_expert_designed boolean not null default false,
   title text not null,
   slug text not null unique,
   track text not null,
@@ -57,6 +59,8 @@ create table if not exists public.open_projects (
   resource_url text not null default ''
 );
 
+alter table public.open_projects add column if not exists author_id uuid references public.profiles(id) on delete set null;
+alter table public.open_projects add column if not exists is_expert_designed boolean not null default false;
 alter table public.open_projects add column if not exists build_guide text[] not null default '{}';
 alter table public.open_projects drop constraint if exists open_projects_level_check;
 alter table public.open_projects add constraint open_projects_level_check check (level in ('basic', 'advanced', 'beginner', 'intermediate'));
@@ -209,10 +213,15 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 do $$ begin
+  create policy "Authenticated users manage open projects" on public.open_projects for all using (auth.uid() is not null);
+exception when duplicate_object then null; end $$;
+
+do $$ begin
   create policy "Users manage own open project submissions" on public.open_project_submissions for all using (auth.uid() = user_id);
 exception when duplicate_object then null; end $$;
 
-grant select on public.open_projects to anon, authenticated;
+grant select, insert, update, delete on public.open_projects to authenticated;
+grant select on public.open_projects to anon;
 grant select, insert, update, delete on public.open_project_submissions to authenticated;
 
 -- ============================================================================

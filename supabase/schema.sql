@@ -140,6 +140,8 @@ create table if not exists public.step_progress (
 -- ============================================================================
 create table if not exists public.open_projects (
   id uuid primary key default gen_random_uuid(),
+  author_id uuid references public.profiles(id) on delete set null,
+  is_expert_designed boolean not null default false,
   title text not null,
   slug text not null unique,
   track text not null,
@@ -400,6 +402,7 @@ create policy "Users send messages" on public.messages for insert with check (au
 create policy "Recipients mark messages read" on public.messages for update using (auth.uid() = recipient_id);
 
 create policy "Open projects readable by everyone" on public.open_projects for select using (true);
+create policy "Authenticated users manage open projects" on public.open_projects for all using (auth.uid() is not null);
 create policy "Users manage own open project submissions" on public.open_project_submissions for all using (auth.uid() = user_id);
 
 -- ============================================================================

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Archive, ArrowRight, RotateCcw } from "lucide-react";
+import { Archive, ArrowRight, RotateCcw, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 interface EnrollmentRow {
@@ -51,6 +51,13 @@ export default function MyFlowsPage() {
     }
     const supabase = createClient();
     await supabase.from("enrollments").update({ status: next }).eq("id", row.id);
+    await load();
+  };
+
+  const removeEnrollment = async (row: EnrollmentRow) => {
+    setError(null);
+    const supabase = createClient();
+    await supabase.from("enrollments").delete().eq("id", row.id);
     await load();
   };
 
@@ -122,6 +129,14 @@ export default function MyFlowsPage() {
                       <RotateCcw className="h-3.5 w-3.5" /> Reactivate
                     </>
                   )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeEnrollment(r)}
+                  title="Remove flow"
+                  className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Remove
                 </button>
                 <Link
                   href={`/candidate/flows/${r.flow_id}`}

@@ -185,19 +185,28 @@ export default function OpenProjectsPage() {
           return (
             <div
               key={p.id}
-              className="flex flex-col justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5"
+              className={`flex flex-col justify-between rounded-[12px] border bg-[var(--surface)] p-5 ${
+                p.is_expert_designed ? "border-[#D946EF]/50" : "border-[var(--border)]"
+              }`}
             >
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase ${
-                      p.level === "advanced"
-                        ? "border-[#D946EF]/40 bg-[#D946EF]/10 text-[#D946EF]"
-                        : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
-                    }`}
-                  >
-                    {p.level === "advanced" ? "Advanced" : "Basic"}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase ${
+                        p.level === "advanced"
+                          ? "border-[#D946EF]/40 bg-[#D946EF]/10 text-[#D946EF]"
+                          : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {p.level === "advanced" ? "Advanced" : "Basic"}
+                    </span>
+                    {p.is_expert_designed && (
+                      <span className="rounded-full border border-[#D946EF]/40 bg-[#D946EF]/15 px-2 py-0.5 text-[10px] font-medium text-[#D946EF]">
+                        Designed by Expert Validator
+                      </span>
+                    )}
+                  </div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#10B981]">
                     <Coins className="h-3 w-3" /> +{p.credits_reward} Credits
                   </span>

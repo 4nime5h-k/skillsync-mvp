@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Award,
@@ -19,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { awardCreditsAndStreak } from "@/lib/credits";
 import {
   CustomLinkItem,
   CustomSectionItem,
@@ -65,6 +67,7 @@ interface AppRow {
 }
 
 export default function CandidateProfilePage() {
+  const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [badges, setBadges] = useState<BadgeRow[]>([]);
   const [submissions, setSubmissions] = useState<SubRow[]>([]);
@@ -151,6 +154,9 @@ export default function CandidateProfilePage() {
   useEffect(() => {
     queueMicrotask(() => {
       void load();
+      if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("action") === "complete") {
+        setEditOpen(true);
+      }
     });
   }, []);
 
@@ -180,9 +186,36 @@ export default function CandidateProfilePage() {
       })
       .eq("id", profile.id);
 
+    let msg = "Profile updated.";
+    const isProfileComplete =
+      Boolean(bio.trim()) &&
+      Boolean(proofUrl.trim()) &&
+      Boolean(linkedinUrl.trim()) &&
+      Boolean(websiteUrl.trim());
+
+    if (isProfileComplete) {
+      const { count } = await supabase
+        .from("credit_transactions")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", profile.id)
+        .eq("category", "profile_complete");
+
+      if (!count || count === 0) {
+        await awardCreditsAndStreak(
+          supabase,
+          profile.id,
+          30,
+          "Completed full profile (GitHub, LinkedIn, Portfolio & Bio)",
+          "profile_complete"
+        );
+        msg = "Profile completed! +30 Credits awarded.";
+        router.refresh();
+      }
+    }
+
     setSaving(false);
     setEditOpen(false);
-    setSavedMsg("Profile updated.");
+    setSavedMsg(msg);
     await load();
   };
 

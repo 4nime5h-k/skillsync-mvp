@@ -78,6 +78,8 @@ export interface Flow {
 
 export interface OpenProject {
   id: string;
+  author_id?: string | null;
+  is_expert_designed?: boolean;
   title: string;
   slug: string;
   track: string;

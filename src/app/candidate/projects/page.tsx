@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Edit3, ExternalLink, Lock } from "lucide-react";
+import { AlertCircle, CheckCircle2, Edit3, ExternalLink, Lock, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { validateSubmissionGate } from "@/lib/matching";
 import { TagPicker } from "@/components/tag-picker";
@@ -169,6 +169,12 @@ function ProjectsInner() {
     setGateErrors([]);
     setSuccessMsg(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const removeSubmission = async (id: string) => {
+    const supabase = createClient();
+    await supabase.from("submissions").delete().eq("id", id);
+    await load();
   };
 
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading submissions...</p>;
@@ -355,6 +361,16 @@ function ProjectsInner() {
                     className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
                   >
                     <Edit3 className="h-3 w-3" /> Edit &amp; Resubmit
+                  </button>
+                )}
+                {sub.status !== "approved" && (
+                  <button
+                    type="button"
+                    onClick={() => removeSubmission(sub.id)}
+                    title="Remove submission"
+                    className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
+                  >
+                    <Trash2 className="h-3 w-3" /> Remove
                   </button>
                 )}
               </div>

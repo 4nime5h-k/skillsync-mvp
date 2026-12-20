@@ -234,6 +234,12 @@ export default function ExpertFlowsPage() {
     await load();
   };
 
+  const deleteFlow = async (flow: Flow) => {
+    const supabase = createClient();
+    await supabase.from("flows").delete().eq("id", flow.id);
+    await load();
+  };
+
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading flows...</p>;
 
   return (
@@ -306,6 +312,14 @@ export default function ExpertFlowsPage() {
                 className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
               >
                 <Edit3 className="h-3 w-3" /> Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteFlow(flow)}
+                title="Remove flow"
+                className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
+              >
+                <Trash2 className="h-3 w-3" /> Remove
               </button>
             </div>
           </div>

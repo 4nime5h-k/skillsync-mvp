@@ -9,6 +9,7 @@ import {
   Briefcase,
   Building2,
   Check,
+  ChevronDown,
   Coins,
   Compass,
   FileCheck2,
@@ -98,6 +99,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Home", href: "/expert", icon: "home" },
     { label: "Review Queue", href: "/expert/reviews", icon: "reviews" },
     { label: "My Flows", href: "/expert/flows", icon: "flows" },
+    { label: "Open Projects", href: "/expert/open-projects", icon: "openProjects" },
     { label: "Community", href: "/expert/community", icon: "community" },
     { label: "Messages", href: "/expert/messages", icon: "messages" },
     { label: "Profile", href: "/expert/profile", icon: "profile" },
@@ -136,6 +138,7 @@ export function PortalShell({
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [tourOpen, setTourOpen] = useState(!profile.tour_completed);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [earnOpen, setEarnOpen] = useState(false);
 
   const navItems = NAV_BY_ROLE[profile.role] || NAV_BY_ROLE.candidate;
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -365,13 +368,92 @@ export function PortalShell({
             </span>
             <Link
               href={profile.role === "candidate" ? "/candidate/credits" : roleHomePath(profile.role)}
-              title="SkillSync Credit Score — earn credits from flows, step checks, open projects & verified badges"
+              title="SkillSync Credit Score"
               className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
             >
               <Coins className="h-3.5 w-3.5 text-[#10B981]" />
               <span>{profile.credits ?? 0}</span>
               <span className="hidden text-[var(--text-muted)] sm:inline">Credits</span>
             </Link>
+
+            {profile.role === "candidate" && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setEarnOpen((o) => !o)}
+                  className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#10B981]/40 bg-[#10B981]/15 px-2.5 font-mono text-[11px] font-medium text-[#10B981] transition hover:bg-[#10B981]/25"
+                >
+                  <span>Earn Credit</span>
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+
+                {earnOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-2 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
+                    <p className="border-b border-[var(--border)] px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Ways to Earn Credits
+                    </p>
+                    <div className="mt-1 space-y-1">
+                      {[
+                        {
+                          label: "Complete Your Profile",
+                          pts: "+30",
+                          sub: "Add GitHub, LinkedIn, Portfolio & Bio",
+                          href: "/candidate/profile?action=complete",
+                        },
+                        {
+                          label: "Pass Module 5-MCQ Quiz",
+                          pts: "+10",
+                          sub: "Per module inside any Flow",
+                          href: "/candidate/flows",
+                        },
+                        {
+                          label: "Pass 80% Final Flow Test",
+                          pts: "+25",
+                          sub: "Unlock project submission",
+                          href: "/candidate/flows",
+                        },
+                        {
+                          label: "Ship an Open Project",
+                          pts: "+50–150",
+                          sub: "Build & submit standalone projects",
+                          href: "/candidate/open-projects",
+                        },
+                        {
+                          label: "Get Verified by Expert",
+                          pts: "+100",
+                          sub: "Submit flow project & earn badge",
+                          href: "/candidate/projects",
+                        },
+                        {
+                          label: "Share in Community",
+                          pts: "+5",
+                          sub: "Post a showcase in c/channels",
+                          href: "/candidate/community",
+                        },
+                      ].map((way) => (
+                        <button
+                          key={way.label}
+                          type="button"
+                          onClick={() => {
+                            setEarnOpen(false);
+                            router.push(way.href);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left transition hover:bg-[var(--surface-hover)]"
+                        >
+                          <div>
+                            <p className="text-[12px] font-medium text-[var(--text)]">{way.label}</p>
+                            <p className="text-[11px] text-[var(--text-muted)]">{way.sub}</p>
+                          </div>
+                          <span className="shrink-0 font-mono text-[11px] font-semibold text-[#10B981]">
+                            {way.pts}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
