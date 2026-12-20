@@ -141,8 +141,9 @@ create table if not exists public.open_projects (
   title text not null,
   slug text not null unique,
   track text not null,
-  level text not null default 'beginner' check (level in ('beginner', 'intermediate', 'advanced')),
+  level text not null default 'basic' check (level in ('basic', 'advanced', 'beginner', 'intermediate')),
   description text not null,
+  build_guide text[] not null default '{}',
   tags text[] not null default '{}',
   credits_reward integer not null default 50,
   resource_url text not null default ''

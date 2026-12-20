@@ -294,12 +294,17 @@ create table if not exists public.open_projects (
   title text not null,
   slug text not null unique,
   track text not null,
-  level text not null default 'beginner' check (level in ('beginner', 'intermediate', 'advanced')),
+  level text not null default 'basic',
   description text not null,
+  build_guide text[] not null default '{}',
   tags text[] not null default '{}',
   credits_reward integer not null default 50,
   resource_url text not null default ''
 );
+
+alter table public.open_projects add column if not exists build_guide text[] not null default '{}';
+alter table public.open_projects drop constraint if exists open_projects_level_check;
+alter table public.open_projects add constraint open_projects_level_check check (level in ('basic', 'advanced', 'beginner', 'intermediate'));
 
 create table if not exists public.open_project_submissions (
   id uuid primary key default gen_random_uuid(),
@@ -582,35 +587,169 @@ Object.keys(TRACK_SUBSKILLS).forEach((track, tIdx) => {
 });
 sql += qRows.join(",\n") + `;\n\n`;
 
-// 18 Open Projects (roadmap.sh/projects inspired, awarding credits)
+// 24 Open Projects (12 Basic + 12 Advanced, each with Expected Build Flow)
 const OPEN_PROJECTS = [
-  ["70000000-0000-0000-0000-000000000001", "Single-Page Accessible CV", "single-page-accessible-cv", "Frontend Development", "beginner", "Create a semantic, keyboard-accessible single-page CV using pure HTML5 landmarks.", ["HTML5", "Web Accessibility"], 50, "https://roadmap.sh/projects/single-page-cv"],
-  ["70000000-0000-0000-0000-000000000002", "Accessible Form & Validation UI", "accessible-form-ui", "Frontend Development", "beginner", "Build an accessible signup form with proper labels, error states, and focus rings.", ["HTML/CSS", "Web Accessibility", "Responsive UI"], 60, "https://roadmap.sh/projects/accessible-form-ui"],
-  ["70000000-0000-0000-0000-000000000003", "Theme Switcher with CSS Variables", "theme-switcher-css", "Frontend Development", "intermediate", "Build a Linear/Attio-style dark/light theme switcher using semantic CSS custom properties.", ["CSS3", "JavaScript", "Design System"], 80, "https://roadmap.sh/projects/theme-switcher"],
-  ["70000000-0000-0000-0000-000000000004", "GitHub Random Repository Finder", "github-random-repo", "React & TypeScript", "intermediate", "Fetch GitHub repositories by language with loading, empty, and error states.", ["React", "TypeScript", "REST API"], 90, "https://roadmap.sh/projects/github-random-repo"],
-  ["70000000-0000-0000-0000-000000000005", "Task Tracker CLI", "task-tracker-cli", "Python", "beginner", "Build a CLI task manager storing tasks in a local JSON file with status filtering.", ["Python", "Git", "Unit Testing"], 60, "https://roadmap.sh/projects/task-tracker"],
-  ["70000000-0000-0000-0000-000000000006", "URL Shortening Service API", "url-shortening-service", "Backend Development", "intermediate", "Build a REST API that shortens URLs, tracks click counts, and validates payloads.", ["REST API", "PostgreSQL", "Node.js"], 100, "https://roadmap.sh/projects/url-shortening-service"],
-  ["70000000-0000-0000-0000-000000000007", "Caching Proxy Server", "caching-proxy-server", "System Design", "intermediate", "Build a CLI caching HTTP proxy that caches upstream responses and adds X-Cache headers.", ["Caching", "System Design", "Node.js"], 110, "https://roadmap.sh/projects/caching-server"],
-  ["70000000-0000-0000-0000-000000000008", "E-Commerce API with Auth", "ecommerce-api-auth", "Backend Development", "advanced", "Design a full e-commerce REST API with JWT auth, cart, and order transactions.", ["REST API", "PostgreSQL", "JWT", "Auth"], 140, "https://roadmap.sh/projects/ecommerce-api"],
-  ["70000000-0000-0000-0000-000000000009", "Server Performance Stats Script", "server-performance-stats", "Linux & Bash", "beginner", "Write a bash script reporting CPU, memory, disk usage, and top 5 processes.", ["Linux", "Bash"], 50, "https://roadmap.sh/projects/server-stats"],
-  ["70000000-0000-0000-0000-000000000010", "Multi-Container Docker Compose App", "multi-container-docker", "Docker & Containers", "intermediate", "Containerize an API + Postgres DB with Docker Compose and healthchecks.", ["Docker", "PostgreSQL", "CI/CD"], 100, "https://roadmap.sh/projects/multi-container-service"],
-  ["70000000-0000-0000-0000-000000000011", "File Integrity Checker", "file-integrity-checker", "Cybersecurity", "intermediate", "Build a SHA-256 file integrity monitor that detects log tampering.", ["AppSec", "Python", "Linux"], 100, "https://roadmap.sh/projects/file-integrity-checker"],
-  ["70000000-0000-0000-0000-000000000012", "Clean the Netflix Dataset", "clean-netflix-dataset", "AI & Data Scientist", "beginner", "Clean missing values, parse dates, and visualize genre trends with Pandas.", ["Pandas", "Python", "Data Visualization"], 70, "https://roadmap.sh/projects/cleaning-netflix-dataset"],
-  ["70000000-0000-0000-0000-000000000013", "SaaS Dashboard Design System", "saas-dashboard-design-system", "UX Design", "intermediate", "Build a Figma file with semantic dark/light tokens, 8pt spacing, and Auto-Layout cards.", ["Figma", "Auto-Layout", "Design System"], 100, "https://learnuiux.in"],
-  ["70000000-0000-0000-0000-000000000014", "Offline-First Notes Android App", "offline-notes-android", "Android Development", "intermediate", "Build a Jetpack Compose notes app persisted locally with Room DB.", ["Kotlin", "Jetpack Compose", "Room DB"], 110, "https://developer.android.com/jetpack/compose"],
-  ["70000000-0000-0000-0000-000000000015", "Real-Time Leaderboard System", "realtime-leaderboard", "System Design", "advanced", "Design and implement a Redis sorted-set leaderboard handling high write throughput.", ["Redis", "System Design", "PostgreSQL"], 150, "https://roadmap.sh/projects/realtime-leaderboard-system"],
-  ["70000000-0000-0000-0000-000000000016", "Playwright E2E Checkout Suite", "playwright-e2e-suite", "QA & Testing", "advanced", "Write reliable end-to-end tests for login, cart, and checkout flows.", ["Playwright", "E2E Testing", "TypeScript"], 130, "https://roadmap.sh/projects/e2e-test-ecommerce-app"],
-  ["70000000-0000-0000-0000-000000000017", "GitHub Actions CI/CD Workflow", "github-actions-cicd", "DevOps & Cloud", "beginner", "Automate lint, typecheck, and static deployment via GitHub Actions.", ["GitHub Actions", "CI/CD", "Git"], 70, "https://roadmap.sh/projects/github-actions-deployment-workflow"],
-  ["70000000-0000-0000-0000-000000000018", "RAG Document Q&A Assistant", "rag-document-qa", "AI Engineer", "advanced", "Build a Python RAG pipeline that chunks markdown docs and cites sources.", ["LLMs", "RAG", "Python"], 150, "https://roadmap.sh/ai-engineer"],
+  ["70000000-0000-0000-0000-000000000001", "Single-Page Accessible CV", "single-page-accessible-cv", "Frontend Development", "basic", "Create a semantic, keyboard-accessible single-page CV using pure HTML5 landmarks and clean typography.", ["HTML5", "Web Accessibility", "Vercel"], 50, "https://roadmap.sh/projects/single-page-cv", [
+    "1. Structure the document with <header>, <main>, <section>, and <footer> landmarks.",
+    "2. Add OpenGraph meta tags, semantic headings (h1-h3), and keyboard focus styles.",
+    "3. Style with responsive CSS Grid/Flexbox and verify print-friendly layout.",
+    "4. Push to GitHub and deploy the static site to Vercel."
+  ]],
+  ["70000000-0000-0000-0000-000000000002", "Accessible Form & Validation UI", "accessible-form-ui", "Frontend Development", "basic", "Build an accessible signup form with proper labels, live error states, and WCAG-compliant focus rings.", ["HTML/CSS", "Web Accessibility", "Responsive UI"], 60, "https://roadmap.sh/projects/accessible-form-ui", [
+    "1. Pair every <input> with a <label for=...> and aria-describedby error hint.",
+    "2. Implement client-side validation for email format and password strength.",
+    "3. Add password show/hide toggle with aria-pressed state.",
+    "4. Deploy to Vercel and test full keyboard-only Tab navigation."
+  ]],
+  ["70000000-0000-0000-0000-000000000003", "Theme Switcher with CSS Variables", "theme-switcher-css", "Frontend Development", "basic", "Build a Linear/Attio-style dark & light theme switcher using semantic CSS custom properties.", ["CSS3", "JavaScript", "Design System", "Vercel"], 70, "https://roadmap.sh/projects/theme-switcher", [
+    "1. Define :root and [data-theme='light'] CSS tokens (--bg, --surface, --border, --text).",
+    "2. Persist theme preference in localStorage without flash on reload.",
+    "3. Build an accessible toggle button and verify contrast ratios.",
+    "4. Host on Vercel and share the live preview link."
+  ]],
+  ["70000000-0000-0000-0000-000000000004", "GitHub Random Repository Finder", "github-random-repo", "React & TypeScript", "basic", "Fetch GitHub repositories by language with clean loading, empty, retry, and error states.", ["React", "TypeScript", "REST API", "Vercel"], 80, "https://roadmap.sh/projects/github-random-repo", [
+    "1. Scaffold a React + TypeScript app (Vite or Next.js).",
+    "2. Fetch repositories from the GitHub Search API filtered by selected language.",
+    "3. Handle loading skeletons, rate-limit errors, and a 'Refresh' button.",
+    "4. Deploy to Vercel and include your GitHub repository URL."
+  ]],
+  ["70000000-0000-0000-0000-000000000005", "Task Tracker CLI", "task-tracker-cli", "Python", "basic", "Build a CLI task manager storing tasks in a local JSON file with status filtering and unit tests.", ["Python", "Git", "Unit Testing"], 60, "https://roadmap.sh/projects/task-tracker", [
+    "1. Parse subcommands (add, update, delete, mark-done, list) using argparse or sys.argv.",
+    "2. Safely read/write tasks.json with atomic file handling and timestamps.",
+    "3. Write pytest unit tests covering edge cases (missing ID, empty file).",
+    "4. Push clean commits and README usage examples to GitHub."
+  ]],
+  ["70000000-0000-0000-0000-000000000006", "Full-Stack Notes App (Next.js + Supabase + Vercel)", "fullstack-notes-supabase-vercel", "Full Stack Development", "basic", "Build a working notes web app with Supabase Auth + PostgreSQL RLS and deploy it live on Vercel.", ["Next.js", "Supabase", "PostgreSQL", "Vercel", "Auth"], 100, "https://supabase.com/docs/guides/getting-started/quickstarts/nextjs", [
+    "1. Initialize Next.js App Router + Tailwind CSS and install @supabase/ssr.",
+    "2. Create a `notes` table in Supabase with RLS policies (auth.uid() = user_id).",
+    "3. Build Sign Up / Login + CRUD UI (Create, Edit, Delete notes).",
+    "4. Add NEXT_PUBLIC_SUPABASE_URL & ANON_KEY in Vercel and deploy live."
+  ]],
+  ["70000000-0000-0000-0000-000000000007", "URL Shortening Service API", "url-shortening-service", "Backend Development", "basic", "Build a REST API that shortens URLs, redirects cleanly, tracks click counts, and validates payloads.", ["REST API", "PostgreSQL", "Node.js", "Supabase"], 90, "https://roadmap.sh/projects/url-shortening-service", [
+    "1. Design a `short_urls` table (id, short_code, original_url, clicks, created_at).",
+    "2. Implement POST /shorten with URL validation and unique short_code generation.",
+    "3. Implement GET /:code to increment clicks atomically and return 302 redirect.",
+    "4. Deploy API (Vercel Serverless / Render) and document endpoints in README."
+  ]],
+  ["70000000-0000-0000-0000-000000000008", "Server Performance Stats Script", "server-performance-stats", "Linux & Bash", "basic", "Write a bash script reporting CPU, memory, disk usage, and top 5 resource-heavy processes.", ["Linux", "Bash", "Git"], 50, "https://roadmap.sh/projects/server-stats", [
+    "1. Query CPU load via /proc/stat or top/mpstat and memory via free -m.",
+    "2. Query disk usage with df -h and list top 5 CPU/memory processes with ps.",
+    "3. Format clean terminal output with clear section headers.",
+    "4. Push executable script (chmod +x) with sample output to GitHub."
+  ]],
+  ["70000000-0000-0000-0000-000000000009", "Clean the Netflix Dataset", "clean-netflix-dataset", "AI & Data Scientist", "basic", "Clean missing values, normalize dates, and plot genre & release-year trends using Pandas.", ["Pandas", "Python", "Data Visualization"], 70, "https://roadmap.sh/projects/cleaning-netflix-dataset", [
+    "1. Load the dataset in Pandas and inspect nulls, duplicates, and data types.",
+    "2. Impute or drop missing director/country rows with documented rationale.",
+    "3. Parse date_added into datetime and extract release year/month trends.",
+    "4. Push the Jupyter Notebook + summary charts to GitHub."
+  ]],
+  ["70000000-0000-0000-0000-000000000010", "GitHub Actions CI/CD Workflow", "github-actions-cicd", "DevOps & Cloud", "basic", "Automate ESLint, TypeScript checks, and static deployment via GitHub Actions on every push.", ["GitHub Actions", "CI/CD", "Git", "Vercel"], 70, "https://roadmap.sh/projects/github-actions-deployment-workflow", [
+    "1. Create .github/workflows/ci.yml triggered on push and pull_request to main.",
+    "2. Run npm ci, npm run lint, and npm run build in the workflow job.",
+    "3. Add GitHub Pages or Vercel CLI deploy step using repository secrets.",
+    "4. Verify a green workflow run on GitHub and submit the repo URL."
+  ]],
+  ["70000000-0000-0000-0000-000000000011", "Mobile-First SaaS Landing Page", "mobile-first-saas-landing", "UX Design", "basic", "Design a clean SaaS landing page in Figma using 8pt spacing, Auto-Layout, and responsive frames.", ["Figma", "Auto-Layout", "Wireframing"], 75, "https://learnuiux.in", [
+    "1. Set up 12-column desktop (1440px) and mobile (375px) Figma frames.",
+    "2. Build reusable Button, Card, and Navbar components with Auto-Layout.",
+    "3. Apply a restrained 1-accent color palette and check WCAG AA text contrast.",
+    "4. Share a public Figma link with view access."
+  ]],
+  ["70000000-0000-0000-0000-000000000012", "Markdown Blog with Next.js + Vercel", "markdown-blog-nextjs", "Frontend Development", "basic", "Build a static MDX/Markdown developer blog with dynamic routes, syntax highlighting, and SEO metadata.", ["Next.js", "TypeScript", "Tailwind CSS", "Vercel"], 80, "https://nextjs.org/docs", [
+    "1. Store .md posts in /content and parse frontmatter using gray-matter.",
+    "2. Generate static routes with generateStaticParams in /blog/[slug].",
+    "3. Add dynamic OpenGraph metadata and clean reading typography.",
+    "4. Deploy to Vercel and submit the live blog URL."
+  ]],
+  ["70000000-0000-0000-0000-000000000013", "Multi-Tenant SaaS Kanban Board (Next.js + Supabase + Vercel)", "saas-kanban-supabase-vercel", "Full Stack Development", "advanced", "Build a real-time Trello/Linear-style Kanban board with Supabase Auth, RLS, drag-and-drop, and Vercel deploy.", ["Next.js", "Supabase", "PostgreSQL", "TypeScript", "Vercel"], 150, "https://supabase.com/docs/guides/realtime", [
+    "1. Design `boards`, `columns`, and `tasks` tables in Supabase with strict RLS.",
+    "2. Build Next.js App Router workspace with optimistic UI + stage updates.",
+    "3. Subscribe to Supabase Realtime changes so updates sync across tabs.",
+    "4. Deploy production build to Vercel with env vars and share live + GitHub URLs."
+  ]],
+  ["70000000-0000-0000-0000-000000000014", "E-Commerce API with Auth & Transactions", "ecommerce-api-auth", "Backend Development", "advanced", "Design a production e-commerce REST API with JWT auth, role checks, cart, and atomic order transactions.", ["REST API", "PostgreSQL", "JWT", "Auth"], 140, "https://roadmap.sh/projects/ecommerce-api", [
+    "1. Model users, products, carts, and orders with foreign keys and constraints.",
+    "2. Implement JWT access/refresh auth with bcrypt password hashing.",
+    "3. Wrap checkout in a SQL transaction that decrements stock atomically.",
+    "4. Add integration tests and push API docs + code to GitHub."
+  ]],
+  ["70000000-0000-0000-0000-000000000015", "Caching Proxy Server", "caching-proxy-server", "System Design", "advanced", "Build a CLI HTTP caching proxy that caches upstream responses, handles TTL, and sets X-Cache HIT/MISS headers.", ["Caching", "System Design", "Node.js", "Redis"], 130, "https://roadmap.sh/projects/caching-server", [
+    "1. Accept --port and --origin flags to start the local proxy server.",
+    "2. Cache GET responses in Redis or in-memory LRU keyed by method + URL.",
+    "3. Return X-Cache: HIT on cached responses and X-Cache: MISS on origin fetch.",
+    "4. Support --clear-cache command and benchmark latency reduction."
+  ]],
+  ["70000000-0000-0000-0000-000000000016", "Multi-Container Docker Compose App", "multi-container-docker", "Docker & Containers", "advanced", "Containerize a backend API, worker, and PostgreSQL DB with multi-stage Dockerfiles, Compose, and healthchecks.", ["Docker", "PostgreSQL", "CI/CD", "Linux"], 120, "https://roadmap.sh/projects/multi-container-service", [
+    "1. Write a lean multi-stage Dockerfile for the API (non-root user).",
+    "2. Configure docker-compose.yml with postgres healthcheck and named volume.",
+    "3. Wire environment variables cleanly via .env.example (no committed secrets).",
+    "4. Document `docker compose up --build` verification in GitHub README."
+  ]],
+  ["70000000-0000-0000-0000-000000000017", "File Integrity Checker & Tamper Monitor", "file-integrity-checker", "Cybersecurity", "advanced", "Build a SHA-256 file integrity monitor that detects unauthorized edits, deletions, and permission changes.", ["AppSec", "Python", "Linux", "OWASP Top 10"], 120, "https://roadmap.sh/projects/file-integrity-checker", [
+    "1. Walk target directories and compute SHA-256 hashes + file permissions.",
+    "2. Store baseline manifest securely and compare subsequent scans.",
+    "3. Flag modified, added, deleted, or chmod-altered files with timestamps.",
+    "4. Add unit tests simulating tampering and push to GitHub."
+  ]],
+  ["70000000-0000-0000-0000-000000000018", "SaaS Dashboard Design System (Level 2)", "saas-dashboard-design-system", "UX Design", "advanced", "Build a multi-brand Figma Design System with semantic dark/light Variables, Variants, and WCAG AA audit.", ["Figma", "Auto-Layout", "Design System", "WCAG AA"], 120, "https://learnuiux.in", [
+    "1. Define Figma Variables for Dark & Light semantic tokens (bg, surface, accent).",
+    "2. Build multi-variant Button, Input, Table, and Slide-Over Drawer components.",
+    "3. Annotate keyboard focus order and spacing specs for developer handoff.",
+    "4. Submit public Figma URL with Inspect access enabled."
+  ]],
+  ["70000000-0000-0000-0000-000000000019", "Offline-First Notes Android App", "offline-notes-android", "Android Development", "advanced", "Build an offline-first Jetpack Compose app backed by Room DB, StateFlow, and clean MVVM architecture.", ["Kotlin", "Jetpack Compose", "Room DB", "Android"], 130, "https://developer.android.com/jetpack/compose", [
+    "1. Set up Room Entity, DAO (Flow), and Repository in Kotlin.",
+    "2. Expose immutable UI state via ViewModel StateFlow.",
+    "3. Build Compose screens with Material 3 and search/filter support.",
+    "4. Push complete Android Studio project + screenshots to GitHub."
+  ]],
+  ["70000000-0000-0000-0000-000000000020", "Real-Time Leaderboard System", "realtime-leaderboard", "System Design", "advanced", "Design and implement a Redis sorted-set leaderboard handling high write throughput and paginated top-K queries.", ["Redis", "System Design", "PostgreSQL", "TypeScript"], 150, "https://roadmap.sh/projects/realtime-leaderboard-system", [
+    "1. Use Redis ZADD / ZREVRANGE for O(log N) score updates and top-N queries.",
+    "2. Persist historical snapshots to PostgreSQL for durability.",
+    "3. Add rate-limiting middleware and concurrent load test script.",
+    "4. Deploy or push full architecture + benchmark results to GitHub."
+  ]],
+  ["70000000-0000-0000-0000-000000000021", "Playwright E2E Checkout Suite", "playwright-e2e-suite", "QA & Testing", "advanced", "Write a reliable Playwright end-to-end test suite covering auth, cart state, and checkout flows in CI.", ["Playwright", "E2E Testing", "TypeScript", "CI/CD"], 130, "https://roadmap.sh/projects/e2e-test-ecommerce-app", [
+    "1. Configure Playwright with Page Object Model and isolated test fixtures.",
+    "2. Write E2E specs for login, search, add-to-cart, and checkout validation.",
+    "3. Run headless in GitHub Actions with trace/screenshot artifacts on failure.",
+    "4. Submit GitHub repo with passing CI badge."
+  ]],
+  ["70000000-0000-0000-0000-000000000022", "RAG Document Q&A Assistant", "rag-document-qa", "AI Engineer", "advanced", "Build a Python RAG pipeline that chunks markdown docs, embeds vectors, and answers with source citations.", ["LLMs", "RAG", "Python", "AI Agents"], 150, "https://roadmap.sh/ai-engineer", [
+    "1. Chunk markdown files with overlap and generate embeddings.",
+    "2. Store vectors in pgvector / FAISS and retrieve top-k relevant chunks.",
+    "3. Enforce grounded answers that cite exact source filenames and sections.",
+    "4. Add an evaluation script measuring retrieval recall and push to GitHub."
+  ]],
+  ["70000000-0000-0000-0000-000000000023", "Job Board Portal (Next.js + Supabase + Vercel)", "job-board-supabase-vercel", "Full Stack Development", "advanced", "Build a role-based Job Board where recruiters post jobs, candidates apply, and status updates live on Vercel.", ["Next.js", "Supabase", "PostgreSQL", "Vercel", "Auth"], 150, "https://nextjs.org/docs", [
+    "1. Create `jobs` and `applications` tables in Supabase with role-aware RLS.",
+    "2. Implement Recruiter job posting form and Candidate filterable job board.",
+    "3. Add application status pipeline (Applied -> Shortlisted -> Hired).",
+    "4. Deploy to Vercel with production env vars and share the live URL."
+  ]],
+  ["70000000-0000-0000-0000-000000000024", "Kubernetes Rolling-Update Microservice", "k8s-rolling-update-service", "Kubernetes", "advanced", "Deploy a containerized API on Kubernetes with Liveness/Readiness probes, ConfigMaps, and zero-downtime rollouts.", ["Kubernetes", "Docker", "CI/CD", "Linux"], 140, "https://kubernetes.io/docs/tutorials/kubernetes-basics/", [
+    "1. Containerize a health-checked HTTP service (/healthz, /readyz).",
+    "2. Author Deployment, Service, and ConfigMap YAML manifests with resource limits.",
+    "3. Verify rolling update strategy (maxUnavailable: 0) on kind/minikube.",
+    "4. Push manifests + rollout verification steps to GitHub."
+  ]],
 ];
 
 sql += `-- ============================================================================
--- 5. 18 OPEN PROJECTS (SELF-SELECT CREDIT PROJECTS)
+-- 5. 24 OPEN PROJECTS (12 BASIC + 12 ADVANCED WITH EXPECTED BUILD FLOW)
 -- ============================================================================
-insert into public.open_projects (id, title, slug, track, level, description, tags, credits_reward, resource_url) values\n`;
+insert into public.open_projects (id, title, slug, track, level, description, build_guide, tags, credits_reward, resource_url) values\n`;
 sql += OPEN_PROJECTS.map(
-  (p) => `  ('${p[0]}', '${esc(p[1])}', '${esc(p[2])}', '${esc(p[3])}', '${p[4]}', '${esc(p[5])}', ${textArrSql(p[6])}, ${p[7]}, '${esc(p[8])}')`
-).join(",\n") + `\non conflict (id) do nothing;\n\n`;
+  (p) => `  ('${p[0]}', '${esc(p[1])}', '${esc(p[2])}', '${esc(p[3])}', '${p[4]}', '${esc(p[5])}', ${textArrSql(p[9])}, ${textArrSql(p[6])}, ${p[7]}, '${esc(p[8])}')`
+).join(",\n") + `\non conflict (id) do update set
+  title = excluded.title,
+  track = excluded.track,
+  level = excluded.level,
+  description = excluded.description,
+  build_guide = excluded.build_guide,
+  tags = excluded.tags,
+  credits_reward = excluded.credits_reward,
+  resource_url = excluded.resource_url;\n\n`;
 
 // 12 Badge-Gated Jobs (preserving the original 4 + adding 8 more)
 const JOBS = [

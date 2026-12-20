@@ -22,6 +22,7 @@ export default function OpenProjectsPage() {
   const [projects, setProjects] = useState<OpenProject[]>([]);
   const [submissions, setSubmissions] = useState<OpenSub[]>([]);
   const [levelFilter, setLevelFilter] = useState<string>("all");
+  const [selectedTag, setSelectedTag] = useState<string>("All");
   const [selectedProject, setSelectedProject] = useState<OpenProject | null>(null);
   const [subUrl, setSubUrl] = useState("");
   const [explanation, setExplanation] = useState("");
@@ -116,8 +117,14 @@ export default function OpenProjectsPage() {
     return <p className="text-[13px] text-[var(--text-muted)]">Loading open projects...</p>;
   }
 
-  const visible =
-    levelFilter === "all" ? projects : projects.filter((p) => p.level === levelFilter);
+  const allTags = Array.from(new Set(projects.flatMap((p) => p.tags || []))).sort();
+
+  const visible = projects.filter((p) => {
+    const normalizedLevel = p.level === "advanced" ? "advanced" : "basic";
+    const levelOk = levelFilter === "all" || normalizedLevel === levelFilter;
+    const tagOk = selectedTag === "All" || (p.tags || []).includes(selectedTag);
+    return levelOk && tagOk;
+  });
 
   return (
     <div className="space-y-6">
@@ -127,26 +134,49 @@ export default function OpenProjectsPage() {
             Open Projects ({projects.length})
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            Pick any standalone roadmap.sh-style build challenge on your own, ship a live URL or GitHub repo, and earn SkillSync Credits.
+            Pick any standalone build challenge on your own, follow the expected build flow (e.g. Next.js + Supabase + Vercel), and earn SkillSync Credits.
           </p>
         </div>
 
         <div className="flex items-center gap-1.5">
-          {["all", "beginner", "intermediate", "advanced"].map((lvl) => (
+          {[
+            ["all", "All Levels"],
+            ["basic", "Basic"],
+            ["advanced", "Advanced"],
+          ].map(([lvl, label]) => (
             <button
               key={lvl}
               type="button"
               onClick={() => setLevelFilter(lvl)}
-              className={`rounded-[6px] border px-2.5 py-1 font-mono text-[11px] capitalize transition ${
+              className={`rounded-[6px] border px-2.5 py-1 font-mono text-[11px] transition ${
                 levelFilter === lvl
                   ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
                   : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
               }`}
             >
-              {lvl}
+              {label}
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Interest Tags Filter Bar */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 font-mono text-[11px] text-[var(--text-faint)]">Sort by interest:</span>
+        {["All", ...allTags].map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setSelectedTag(t)}
+            className={`rounded-[5px] border px-2 py-0.5 font-mono text-[11px] transition ${
+              selectedTag === t
+                ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
+            }`}
+          >
+            {t}
+          </button>
+        ))}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -159,8 +189,14 @@ export default function OpenProjectsPage() {
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                    {p.level}
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase ${
+                      p.level === "advanced"
+                        ? "border-[#D946EF]/40 bg-[#D946EF]/10 text-[#D946EF]"
+                        : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {p.level === "advanced" ? "Advanced" : "Basic"}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#10B981]">
                     <Coins className="h-3 w-3" /> +{p.credits_reward} Credits
@@ -227,6 +263,38 @@ export default function OpenProjectsPage() {
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               <p className="text-[13px] text-[var(--text-muted)]">{selectedProject.description}</p>
+
+              {/* Expected Build Flow */}
+              <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)] p-4">
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                    Expected Build Flow
+                  </p>
+                  {selectedProject.resource_url && (
+                    <a
+                      href={selectedProject.resource_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline"
+                    >
+                      Reference Docs <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+                {selectedProject.build_guide && selectedProject.build_guide.length > 0 ? (
+                  <ol className="mt-2.5 space-y-1.5 text-[12px] text-[var(--text-secondary)]">
+                    {selectedProject.build_guide.map((step, i) => (
+                      <li key={i} className="leading-relaxed">
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="mt-2 text-[12px] text-[var(--text-muted)]">
+                    Build the project cleanly, push your code to GitHub, deploy live if applicable (e.g. Vercel / Supabase), and explain your architecture below.
+                  </p>
+                )}
+              </div>
 
               <div>
                 <label className="mb-1 block text-[12px] font-medium">

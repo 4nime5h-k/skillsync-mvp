@@ -81,8 +81,9 @@ export interface OpenProject {
   title: string;
   slug: string;
   track: string;
-  level: SkillLevel;
+  level: "basic" | "advanced" | SkillLevel;
   description: string;
+  build_guide?: string[];
   tags: string[];
   credits_reward: number;
   resource_url: string;
