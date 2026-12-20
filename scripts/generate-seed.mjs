@@ -277,6 +277,9 @@ alter table public.flows add column if not exists price_usd integer not null def
 
 alter table public.flow_mcqs add column if not exists step_id uuid references public.flow_steps(id) on delete cascade;
 
+alter table public.flow_steps add column if not exists extra_resources jsonb not null default '[]'::jsonb;
+alter table public.enrollments add column if not exists learning_mode text check (learning_mode in ('fresh', 'placed'));
+
 alter table public.step_progress add column if not exists quiz_score_pct integer;
 alter table public.step_progress add column if not exists quiz_passed boolean not null default false;
 
@@ -484,53 +487,152 @@ sql += `\non conflict (id) do update set
   description = excluded.description,
   required_tags = excluded.required_tags;\n\n`;
 
-// Flow Steps (3 steps per flow = 72 steps)
-const STEP_TEMPLATES = [
-  ["beginner", "Core Foundations & Mental Model", "https://roadmap.sh", "roadmap.sh", "Build rock-solid foundational understanding before jumping into tools."],
-  ["intermediate", "Hands-On Workflow & Patterns", "https://developer.mozilla.org", "Official Docs", "Practice idiomatic patterns, state/data handling, and clean structure."],
-  ["advanced", "Production Edge Cases & Review", "https://roadmap.sh/best-practices", "Best Practices", "Audit performance, security, accessibility, and real debugging scenarios."],
+// Curated multi-source free resources (Top YouTube Channels, Official Docs, GitHub Repos, Community Picks)
+const RESOURCE_PACKS = {
+  "UI/UX & Figma": [
+    { label: "YouTube: Flux Academy — UI/UX Basics", url: "https://www.youtube.com/@FluxAcademy", kind: "YouTube" },
+    { label: "YouTube: DesignCourse — Visual Hierarchy", url: "https://www.youtube.com/@DesignCourse", kind: "YouTube" },
+    { label: "Docs: learnuiux.in Free Guide", url: "https://learnuiux.in", kind: "Docs" },
+    { label: "Docs: Laws of UX", url: "https://lawsofux.com", kind: "Docs" },
+    { label: "GitHub: Awesome Design Systems", url: "https://github.com/alexpate/awesome-design-systems", kind: "GitHub" },
+  ],
+  "HTML": [
+    { label: "YouTube: freeCodeCamp — Full HTML Course", url: "https://www.youtube.com/@freecodecamp", kind: "YouTube" },
+    { label: "YouTube: Traversy Media — HTML Crash Course", url: "https://www.youtube.com/@TraversyMedia", kind: "YouTube" },
+    { label: "Docs: MDN HTML Learning Area", url: "https://developer.mozilla.org/en-US/docs/Learn/HTML", kind: "Docs" },
+    { label: "Docs: roadmap.sh/html", url: "https://roadmap.sh/html", kind: "Docs" },
+    { label: "GitHub: The Odin Project Foundations", url: "https://github.com/TheOdinProject/curriculum", kind: "GitHub" },
+  ],
+  "CSS": [
+    { label: "YouTube: Kevin Powell — CSS & Layouts", url: "https://www.youtube.com/@KevinPowell", kind: "YouTube" },
+    { label: "YouTube: Web Dev Simplified — Flexbox & Grid", url: "https://www.youtube.com/@WebDevSimplified", kind: "YouTube" },
+    { label: "Docs: web.dev Learn CSS", url: "https://web.dev/learn/css", kind: "Docs" },
+    { label: "Docs: roadmap.sh/css", url: "https://roadmap.sh/css", kind: "Docs" },
+    { label: "GitHub: You-Dont-Need-JavaScript", url: "https://github.com/you-dont-need/You-Dont-Need-JavaScript", kind: "GitHub" },
+  ],
+  "JavaScript": [
+    { label: "YouTube: Namaste JavaScript (Akshay Saini)", url: "https://www.youtube.com/@akshaymarch7", kind: "YouTube" },
+    { label: "YouTube: Fireship — JS in 100 Seconds & Beyond", url: "https://www.youtube.com/@Fireship", kind: "YouTube" },
+    { label: "Docs: javascript.info Modern Tutorial", url: "https://javascript.info", kind: "Docs" },
+    { label: "Docs: roadmap.sh/javascript", url: "https://roadmap.sh/javascript", kind: "Docs" },
+    { label: "GitHub: 33 Concepts Every JS Dev Should Know", url: "https://github.com/leonardomso/33-js-concepts", kind: "GitHub" },
+  ],
+  "React & UI": [
+    { label: "YouTube: Jack Herrington — React & TypeScript", url: "https://www.youtube.com/@jherr", kind: "YouTube" },
+    { label: "YouTube: Theo / t3.gg — Modern React & Next.js", url: "https://www.youtube.com/@t3dotgg", kind: "YouTube" },
+    { label: "Docs: react.dev Official Learn Guide", url: "https://react.dev/learn", kind: "Docs" },
+    { label: "Docs: roadmap.sh/react", url: "https://roadmap.sh/react", kind: "Docs" },
+    { label: "GitHub: Bulletproof React Architecture", url: "https://github.com/alan2207/bulletproof-react", kind: "GitHub" },
+  ],
+  "Backend & APIs": [
+    { label: "YouTube: Hussein Nasser — Backend Engineering", url: "https://www.youtube.com/@hnasr", kind: "YouTube" },
+    { label: "YouTube: freeCodeCamp — SQL & APIs", url: "https://www.youtube.com/@freecodecamp", kind: "YouTube" },
+    { label: "Docs: PostgreSQL Official Tutorial", url: "https://www.postgresql.org/docs/current/tutorial.html", kind: "Docs" },
+    { label: "Docs: roadmap.sh/backend", url: "https://roadmap.sh/backend", kind: "Docs" },
+    { label: "GitHub: Public APIs Directory", url: "https://github.com/public-apis/public-apis", kind: "GitHub" },
+  ],
+  "Security & CIA": [
+    { label: "YouTube: NetworkChuck — Networking & Security", url: "https://www.youtube.com/@NetworkChuck", kind: "YouTube" },
+    { label: "YouTube: John Hammond — AppSec & CTFs", url: "https://www.youtube.com/@_JohnHammond", kind: "YouTube" },
+    { label: "Docs: OWASP Top 10 Official", url: "https://owasp.org/www-project-top-ten/", kind: "Docs" },
+    { label: "Docs: roadmap.sh/cyber-security", url: "https://roadmap.sh/cyber-security", kind: "Docs" },
+    { label: "GitHub: Awesome Cybersecurity Blue Team", url: "https://github.com/fabionoth/awesome-cyber-security", kind: "GitHub" },
+  ],
+  "Cloud & AWS": [
+    { label: "YouTube: TechWorld with Nana — Docker & K8s", url: "https://www.youtube.com/@TechWorldwithNana", kind: "YouTube" },
+    { label: "YouTube: Abhishek Veeramalla — DevOps Zero to Hero", url: "https://www.youtube.com/@AbhishekVeeramalla", kind: "YouTube" },
+    { label: "Docs: AWS Skill Builder Free Tier", url: "https://explore.skillbuilder.aws", kind: "Docs" },
+    { label: "Docs: roadmap.sh/devops", url: "https://roadmap.sh/devops", kind: "Docs" },
+    { label: "GitHub: DevOps Exercises (1000+ Qs)", url: "https://github.com/bregman-arie/devops-exercises", kind: "GitHub" },
+  ],
+  "ML & Data": [
+    { label: "YouTube: StatQuest with Josh Starmer", url: "https://www.youtube.com/@statquest", kind: "YouTube" },
+    { label: "YouTube: 3Blue1Brown — Neural Networks", url: "https://www.youtube.com/@3blue1brown", kind: "YouTube" },
+    { label: "Docs: Kaggle Learn Micro-Courses", url: "https://www.kaggle.com/learn", kind: "Docs" },
+    { label: "Docs: roadmap.sh/ai-data-scientist", url: "https://roadmap.sh/ai-data-scientist", kind: "Docs" },
+    { label: "GitHub: Made With ML (Goku Mohandas)", url: "https://github.com/GokuMohandas/Made-With-ML", kind: "GitHub" },
+  ],
+  "System Design": [
+    { label: "YouTube: ByteByteGo — System Design Visuals", url: "https://www.youtube.com/@ByteByteGo", kind: "YouTube" },
+    { label: "YouTube: Gaurav Sen — Distributed Systems", url: "https://www.youtube.com/@gkcs", kind: "YouTube" },
+    { label: "Docs: roadmap.sh/system-design", url: "https://roadmap.sh/system-design", kind: "Docs" },
+    { label: "GitHub: System Design Primer (280k+ Stars)", url: "https://github.com/donnemartin/system-design-primer", kind: "GitHub" },
+    { label: "Community: High Scalability Archive", url: "https://highscalability.com", kind: "Community" },
+  ],
+  "Android & Kotlin": [
+    { label: "YouTube: Philipp Lackner — Kotlin & Compose", url: "https://www.youtube.com/@PhilippLackner", kind: "YouTube" },
+    { label: "YouTube: Android Developers Official", url: "https://www.youtube.com/@AndroidDevelopers", kind: "YouTube" },
+    { label: "Docs: Android Basics with Compose", url: "https://developer.android.com/courses/android-basics-compose/course", kind: "Docs" },
+    { label: "Docs: roadmap.sh/android", url: "https://roadmap.sh/android", kind: "Docs" },
+    { label: "GitHub: Now in Android (Google Official)", url: "https://github.com/android/nowinandroid", kind: "GitHub" },
+  ],
+};
+
+// Flow Steps: 5 True-Basics-First Modules per Flow (Oracle-style progression)
+const DEFAULT_5_STEPS = (f) => [
+  ["beginner", `Module 1: What & Why — True Basics of ${f.sub_skill}`, "https://roadmap.sh", "roadmap.sh", `Start from absolute zero: core terminology, mental model, and where ${f.title} fits in real engineering.`],
+  ["beginner", `Module 2: Core Building Blocks & First Hands-On`, "https://developer.mozilla.org", "Official Docs", `Learn the essential syntax, primitives, and beginner workflows step by step.`],
+  ["intermediate", `Module 3: Real-World Patterns & Tooling`, "https://roadmap.sh", "roadmap.sh", `Combine core concepts into clean, maintainable patterns used on real engineering teams.`],
+  ["intermediate", `Module 4: Debugging, Pitfalls & Best Practices`, "https://roadmap.sh/best-practices", "Best Practices", `Spot common beginner mistakes, read error outputs, and apply industry conventions.`],
+  ["advanced", `Module 5: Production Readiness & Architecture Check`, "https://roadmap.sh/best-practices", "Best Practices", `Audit edge cases, performance, security, and scalability before taking the Final Gate.`],
 ];
 
 const CUSTOM_STEPS = {
   "20000000-0000-0000-0000-000000000001": [
-    ["beginner", "UI/UX Foundations & Spacing Grids", "https://learnuiux.in", "learnuiux.in", "Understand 4pt/8pt spacing, contrast, and clean visual hierarchy."],
-    ["intermediate", "Figma Frames, Auto-Layout & Shortcuts", "https://help.figma.com/hc/en-us/articles/360040451373-Explore-auto-layout-properties", "Figma Official Help", "Build responsive frames with Hug/Fill sizing and keyboard shortcuts."],
-    ["advanced", "Laws of UX & Design Systems", "https://lawsofux.com", "lawsofux.com", "Apply Hick's Law, Jakob's Law, and export crisp SVG/PNG assets."],
+    ["beginner", "Module 1: What is UI vs UX & Visual Hierarchy", "https://learnuiux.in", "learnuiux.in", "Start from scratch: learn how eye tracking, contrast, and hierarchy guide users before opening any tool."],
+    ["beginner", "Module 2: Typography, Color Contrast & 8pt Grids", "https://learnuiux.in", "learnuiux.in", "Master readable font scales, WCAG AA contrast, and consistent 4pt/8pt spacing."],
+    ["intermediate", "Module 3: Wireframing & User Flows", "https://lawsofux.com", "lawsofux.com", "Map user journeys, reduce cognitive load (Hick's Law), and sketch low-fidelity screens."],
+    ["intermediate", "Module 4: Figma Frames, Constraints & Auto-Layout", "https://help.figma.com/hc/en-us/articles/360040451373-Explore-auto-layout-properties", "Figma Official Help", "Build responsive frames with Hug/Fill sizing, padding, and pro keyboard shortcuts."],
+    ["advanced", "Module 5: Reusable Components & Handoff", "https://roadmap.sh/ux-design", "roadmap.sh/ux-design", "Organize component variants, export crisp SVGs, and prepare clean specs for developers."],
   ],
   "20000000-0000-0000-0000-000000000005": [
-    ["beginner", "Document Structure & Semantic Landmarks", "https://developer.mozilla.org/en-US/docs/Learn/HTML/Introduction_to_HTML/Document_and_website_structure", "MDN HTML Guide", "Replace div soup with header, nav, main, article, and footer."],
-    ["intermediate", "Accessible Forms & ARIA Labels", "https://web.dev/learn/accessibility/forms", "web.dev Accessibility", "Connect labels, fieldsets, and aria-label for keyboard/screen-reader users."],
-    ["advanced", "SEO Metadata & HTML Roadmap", "https://roadmap.sh/html", "roadmap.sh/html", "Audit semantic landmarks and WCAG keyboard navigation."],
+    ["beginner", "Module 1: How Browsers Work & Your First HTML Page", "https://developer.mozilla.org/en-US/docs/Learn/HTML/Introduction_to_HTML/Getting_started", "MDN Getting Started", "Understand HTML tags, attributes, head/body structure, and how browsers render the DOM."],
+    ["beginner", "Module 2: Text, Links, Images & Lists", "https://developer.mozilla.org/en-US/docs/Learn/HTML/Introduction_to_HTML/HTML_text_fundamentals", "MDN Text & Links", "Structure headings (h1-h6), alt text on images, relative vs absolute links, and lists."],
+    ["intermediate", "Module 3: Semantic Landmarks (Replacing Div Soup)", "https://developer.mozilla.org/en-US/docs/Learn/HTML/Introduction_to_HTML/Document_and_website_structure", "MDN Landmarks", "Use header, nav, main, article, section, and footer meaningfully."],
+    ["intermediate", "Module 4: Accessible Forms & Native Validation", "https://web.dev/learn/accessibility/forms", "web.dev Forms", "Connect labels, fieldsets, input types, and keyboard-friendly form controls."],
+    ["advanced", "Module 5: ARIA, SEO Metadata & WCAG Audits", "https://roadmap.sh/html", "roadmap.sh/html", "Audit screen-reader labels, OpenGraph tags, and reverse-tabnabbing link security."],
   ],
   "20000000-0000-0000-0000-000000000006": [
-    ["beginner", "Box Model & Border-Box Sizing", "https://web.dev/learn/css/box-model", "web.dev CSS", "Control padding, borders, and margins predictably with border-box."],
-    ["intermediate", "Flexbox & CSS Grid Systems", "https://web.dev/learn/css/grid", "web.dev Grid", "Build 1D alignment with Flexbox and 2D page layouts with CSS Grid."],
-    ["advanced", "Responsive Units & CLS Prevention", "https://roadmap.sh/css", "roadmap.sh/css", "Use rem, aspect-ratio, and mobile-first media queries."],
+    ["beginner", "Module 1: CSS Selectors, Cascade & Specificity", "https://web.dev/learn/css/selectors", "web.dev Selectors", "Start from basics: understand how browsers resolve conflicting CSS rules."],
+    ["beginner", "Module 2: Box Model & Border-Box Sizing", "https://web.dev/learn/css/box-model", "web.dev Box Model", "Control content, padding, border, and margin predictably with box-sizing: border-box."],
+    ["intermediate", "Module 3: 1D Layouts with Flexbox", "https://web.dev/learn/css/flexbox", "web.dev Flexbox", "Align navbars, cards, and toolbars along main and cross axes cleanly."],
+    ["intermediate", "Module 4: 2D Page Layouts with CSS Grid", "https://web.dev/learn/css/grid", "web.dev Grid", "Build responsive multi-column grids using fr units, minmax(), and gap."],
+    ["advanced", "Module 5: Responsive Units, Media Queries & CLS Prevention", "https://roadmap.sh/css", "roadmap.sh/css", "Use rem, clamp(), aspect-ratio, and mobile-first @media (min-width) breakpoints."],
   ],
   "20000000-0000-0000-0000-000000000007": [
-    ["beginner", "DOM Events, Closures & Array Methods", "https://javascript.info/first-steps", "javascript.info", "Master strict equality, map/filter/reduce, and event delegation."],
-    ["intermediate", "Async/Await, Fetch & Error Handling", "https://javascript.info/async-await", "javascript.info Async", "Handle HTTP 404/500 responses with response.ok and try/catch."],
-    ["advanced", "Concurrency & Event Loop", "https://roadmap.sh/javascript", "roadmap.sh/javascript", "Compare Promise.all vs Promise.allSettled and abort stale requests."],
+    ["beginner", "Module 1: Variables, Data Types & Strict Equality", "https://javascript.info/first-steps", "javascript.info Basics", "Start from fundamentals: let vs const, primitives vs objects, and === vs ==."],
+    ["beginner", "Module 2: Functions, Arrays & Object Transformations", "https://javascript.info/array-methods", "javascript.info Arrays", "Write pure functions and master map, filter, reduce, and destructuring."],
+    ["intermediate", "Module 3: DOM Selection & Event Delegation", "https://javascript.info/event-delegation", "javascript.info DOM", "Query DOM nodes, attach listeners efficiently, and prevent default form reloads."],
+    ["intermediate", "Module 4: Async/Await, Fetch & Error Handling", "https://javascript.info/async-await", "javascript.info Async", "Check response.ok on HTTP 404/500 responses and handle errors cleanly with try/catch."],
+    ["advanced", "Module 5: Closures, Event Loop & Promise Concurrency", "https://roadmap.sh/javascript", "roadmap.sh/javascript", "Understand microtasks vs macrotasks, Promise.allSettled, and AbortController."],
   ],
 };
 
 sql += `-- ============================================================================
--- 2. FLOW STEPS (3 STEPS PER FLOW)
+-- 2. FLOW STEPS (5 TRUE-BASICS-FIRST MODULES PER FLOW + MULTI-SOURCE RESOURCES)
 -- ============================================================================
-insert into public.flow_steps (id, flow_id, step_order, level, title, resource_url, resource_label, description) values\n`;
+insert into public.flow_steps (id, flow_id, step_order, level, title, resource_url, resource_label, description, extra_resources) values\n`;
 const stepRows = [];
 const stepIdsByFlow = {};
 for (const f of FLOWS) {
   const fNum = f.id.slice(-2);
-  const steps = CUSTOM_STEPS[f.id] || STEP_TEMPLATES.map((t) => [t[0], `${f.title}: ${t[1]}`, t[2], t[3], t[4]]);
+  const steps = CUSTOM_STEPS[f.id] || DEFAULT_5_STEPS(f);
+  const pack = RESOURCE_PACKS[f.sub_skill] || RESOURCE_PACKS["Backend & APIs"];
   stepIdsByFlow[f.id] = [];
   steps.forEach((s, idx) => {
     const sid = `30000000-0000-0000-00${fNum}-00000000000${idx + 1}`;
     stepIdsByFlow[f.id].push({ id: sid, level: s[0], title: s[1] });
-    stepRows.push(`  ('${sid}', '${f.id}', ${idx + 1}, '${s[0]}', '${esc(s[1])}', '${esc(s[2])}', '${esc(s[3])}', '${esc(s[4])}')`);
+    stepRows.push(`  ('${sid}', '${f.id}', ${idx + 1}, '${s[0]}', '${esc(s[1])}', '${esc(s[2])}', '${esc(s[3])}', '${esc(s[4])}', ${jsonSql(pack)})`);
   });
 }
-sql += stepRows.join(",\n") + `\non conflict (id) do nothing;\n\n`;
+sql += stepRows.join(",\n") + `\non conflict (id) do update set
+  step_order = excluded.step_order,
+  level = excluded.level,
+  title = excluded.title,
+  resource_url = excluded.resource_url,
+  resource_label = excluded.resource_label,
+  description = excluded.description,
+  extra_resources = excluded.extra_resources;\n\n`;
 
 // Flow MCQs: 5 per step (step_id set) + 3-5 Hard Final Gate MCQs (step_id = NULL)
 sql += `-- ============================================================================

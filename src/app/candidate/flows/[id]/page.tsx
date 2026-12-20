@@ -3,10 +3,29 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Lock, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Compass,
+  ExternalLink,
+  FolderGit2,
+  Lock,
+  PlayCircle,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { awardCreditsAndStreak } from "@/lib/credits";
 import { Flow } from "@/lib/types";
+
+interface ExtraResource {
+  label: string;
+  url: string;
+  kind: "YouTube" | "Docs" | "GitHub" | "Community" | string;
+}
 
 interface FlowStepRow {
   id: string;
@@ -16,6 +35,7 @@ interface FlowStepRow {
   resource_url: string;
   resource_label: string;
   description: string;
+  extra_resources?: ExtraResource[];
 }
 
 interface FlowMcqRow {
@@ -35,16 +55,22 @@ export default function FlowWorkspacePage() {
   const [steps, setSteps] = useState<FlowStepRow[]>([]);
   const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
   const [mcqs, setMcqs] = useState<FlowMcqRow[]>([]);
-  const [openStepQuizId, setOpenStepQuizId] = useState<string | null>(null);
-  const [stepAnswers, setStepAnswers] = useState<Record<string, string>>({});
-  const [stepQuizFeedback, setStepQuizFeedback] = useState<Record<string, string>>({});
-  const [mcqAnswers, setMcqAnswers] = useState<Record<string, string>>({});
   const [mcqPassed, setMcqPassed] = useState(false);
   const [mcqScore, setMcqScore] = useState<number | null>(null);
-  const [mcqFeedback, setMcqFeedback] = useState<string | null>(null);
+  const [learningMode, setLearningMode] = useState<"fresh" | "placed" | "placement_quiz" | null>(null);
+  const [activeModuleIdx, setActiveModuleIdx] = useState(0);
+
+  // Per-module quiz state
+  const [stepAnswers, setStepAnswers] = useState<Record<string, string>>({});
+  const [stepQuizFeedback, setStepQuizFeedback] = useState<Record<string, string>>({});
+
+  // Placement check state ("I Already Know Stuff")
+  const [placementAnswers, setPlacementAnswers] = useState<Record<string, string>>({});
+  const [placementResult, setPlacementResult] = useState<string | null>(null);
+
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = async (preserveMode = false) => {
     const supabase = createClient();
     const {
       data: { user },
@@ -69,7 +95,7 @@ export default function FlowWorkspacePage() {
         user
           ? supabase
               .from("enrollments")
-              .select("mcq_passed, mcq_score_pct")
+              .select("mcq_passed, mcq_score_pct, learning_mode")
               .eq("user_id", user.id)
               .eq("flow_id", flowId)
               .maybeSingle()
@@ -77,12 +103,29 @@ export default function FlowWorkspacePage() {
       ]);
 
     const loadedFlow = f as Flow | null;
+    const loadedSteps = (s as FlowStepRow[]) || [];
+    const doneSet = new Set((prog || []).map((p: { step_id: string }) => p.step_id));
+
     setFlow(loadedFlow);
-    setSteps((s as FlowStepRow[]) || []);
+    setSteps(loadedSteps);
     setMcqs((q as FlowMcqRow[]) || []);
-    setCompletedIds(new Set((prog || []).map((p: { step_id: string }) => p.step_id)));
+    setCompletedIds(doneSet);
     setMcqPassed(Boolean(enr?.mcq_passed));
     setMcqScore(enr?.mcq_score_pct ?? null);
+
+    if (!preserveMode) {
+      if (enr?.learning_mode === "fresh" || enr?.learning_mode === "placed") {
+        setLearningMode(enr.learning_mode);
+      } else if (doneSet.size > 0 || enr?.mcq_passed) {
+        setLearningMode("fresh");
+      } else {
+        setLearningMode(null);
+      }
+    }
+
+    // Set active module to first incomplete module
+    const firstIncomplete = loadedSteps.findIndex((st) => !doneSet.has(st.id));
+    setActiveModuleIdx(firstIncomplete >= 0 ? firstIncomplete : Math.max(0, loadedSteps.length - 1));
 
     if (loadedFlow?.next_flow_ids && loadedFlow.next_flow_ids.length > 0) {
       const { data: nf } = await supabase
@@ -104,33 +147,78 @@ export default function FlowWorkspacePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flowId]);
 
-  const toggleStep = async (stepId: string) => {
+  const chooseStartFresh = async () => {
     const supabase = createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return;
+    if (user) {
+      await supabase.from("enrollments").upsert(
+        { user_id: user.id, flow_id: flowId, status: "active", learning_mode: "fresh" },
+        { onConflict: "user_id,flow_id" }
+      );
+    }
+    setLearningMode("fresh");
+    setActiveModuleIdx(0);
+  };
 
-    if (completedIds.has(stepId)) {
-      await supabase
-        .from("step_progress")
-        .delete()
-        .eq("user_id", user.id)
-        .eq("step_id", stepId);
-    } else {
-      await supabase.from("step_progress").upsert(
+  const placementQuestions = mcqs.filter((m) => m.step_id !== null).slice(0, 6);
+
+  const submitPlacementCheck = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const qs = placementQuestions.length > 0 ? placementQuestions : mcqs.slice(0, 6);
+    let correct = 0;
+    for (const q of qs) {
+      if (placementAnswers[q.id] === q.correct_answer) correct += 1;
+    }
+    const pct = qs.length > 0 ? Math.round((correct / qs.length) * 100) : 0;
+
+    // Place past modules based on placement score
+    const skipCount = pct >= 80 ? Math.min(3, steps.length - 1) : pct >= 45 ? Math.min(2, steps.length - 1) : 0;
+    const placedLevel = pct >= 80 ? "advanced" : pct >= 45 ? "intermediate" : "beginner";
+
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      await supabase.from("enrollments").upsert(
         {
           user_id: user.id,
           flow_id: flowId,
-          step_id: stepId,
+          status: "active",
+          placed_level: placedLevel,
+          learning_mode: "placed",
         },
-        { onConflict: "user_id,step_id" }
+        { onConflict: "user_id,flow_id" }
       );
+
+      if (skipCount > 0) {
+        await supabase.from("step_progress").upsert(
+          steps.slice(0, skipCount).map((st) => ({
+            user_id: user.id,
+            flow_id: flowId,
+            step_id: st.id,
+            quiz_score_pct: pct,
+            quiz_passed: true,
+          })),
+          { onConflict: "user_id,step_id" }
+        );
+      }
     }
-    await load();
+
+    setPlacementResult(
+      `Scored ${pct}% (${placedLevel}). ${
+        skipCount > 0
+          ? `Placed you past the first ${skipCount} foundational modules.`
+          : "Starting from Module 1 so you build solid fundamentals."
+      }`
+    );
+    setLearningMode("placed");
+    await load(true);
   };
 
-  const submitStepQuiz = async (stepId: string, stepQuestions: FlowMcqRow[]) => {
+  const submitModuleQuiz = async (stepId: string, stepQuestions: FlowMcqRow[]) => {
     let correct = 0;
     for (const q of stepQuestions) {
       if (stepAnswers[q.id] === q.correct_answer) correct += 1;
@@ -141,7 +229,7 @@ export default function FlowWorkspacePage() {
     if (!passed) {
       setStepQuizFeedback((p) => ({
         ...p,
-        [stepId]: `Scored ${pct}% (${correct}/${stepQuestions.length}). Need at least 60% to pass this step.`,
+        [stepId]: `Scored ${pct}% (${correct}/${stepQuestions.length}). Need at least 60% to unlock the next module.`,
       }));
       return;
     }
@@ -169,7 +257,7 @@ export default function FlowWorkspacePage() {
         supabase,
         user.id,
         10,
-        `Passed step quiz in ${flow?.title || "Flow"}`,
+        `Completed module quiz in ${flow?.title || "Flow"}`,
         "step_quiz"
       );
       router.refresh();
@@ -177,68 +265,31 @@ export default function FlowWorkspacePage() {
 
     setStepQuizFeedback((p) => ({
       ...p,
-      [stepId]: `Passed (${pct}%)! ${!alreadyDone ? "+10 Credits awarded." : "Step verified."}`,
+      [stepId]: `Module Passed (${pct}%)! ${!alreadyDone ? "+10 Credits awarded." : ""}`,
     }));
-    setOpenStepQuizId(null);
-    await load();
+    await load(true);
   };
 
-  const gateMcqs = mcqs.filter((m) => !m.step_id);
+  if (loading) {
+    return <p className="text-[13px] text-[var(--text-muted)]">Loading flow workspace...</p>;
+  }
+  if (!flow) {
+    return <p className="text-[13px]">Flow not found.</p>;
+  }
 
-  const submitMcqGate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!flow) return;
-    setMcqFeedback(null);
+  const activeStep = steps[activeModuleIdx] || steps[0];
+  const activeStepQuestions = activeStep
+    ? mcqs.filter((m) => m.step_id === activeStep.id)
+    : [];
 
-    let correct = 0;
-    for (const q of gateMcqs) {
-      if (mcqAnswers[q.id] === q.correct_answer) correct += 1;
-    }
-    const pct = gateMcqs.length > 0 ? Math.round((correct / gateMcqs.length) * 100) : 100;
-    const passed = pct >= (flow.pass_threshold || 80);
-
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-
-    await supabase.from("enrollments").upsert(
-      {
-        user_id: user.id,
-        flow_id: flowId,
-        status: "active",
-        mcq_score_pct: pct,
-        mcq_passed: passed,
-      },
-      { onConflict: "user_id,flow_id" }
-    );
-
-    if (passed && !mcqPassed) {
-      await awardCreditsAndStreak(
-        supabase,
-        user.id,
-        25,
-        `Passed ${flow.pass_threshold}% Final Gate: ${flow.title}`,
-        "flow_gate"
-      );
-      router.refresh();
-    }
-
-    setMcqScore(pct);
-    setMcqPassed(passed);
-    setMcqFeedback(
-      passed
-        ? `Passed with ${pct}%! Project submission is now unlocked.`
-        : `Scored ${pct}%. You need ${flow.pass_threshold || 80}% or higher to unlock project submission—review the resources and retry.`
-    );
+  const resourceIcon = (kind: string) => {
+    if (kind === "YouTube") return <PlayCircle className="h-3.5 w-3.5 text-[#EB5757]" />;
+    if (kind === "GitHub") return <FolderGit2 className="h-3.5 w-3.5 text-[var(--text)]" />;
+    return <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" />;
   };
-
-  if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading flow workspace...</p>;
-  if (!flow) return <p className="text-[13px]">Flow not found.</p>;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -256,105 +307,296 @@ export default function FlowWorkspacePage() {
                 Level {flow.level_tier}
               </span>
             )}
-            <span className="rounded-[4px] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-              {flow.is_paid ? `$${flow.price_usd ?? 19}` : "Free"}
-            </span>
             <span className="font-mono text-[11px] text-[var(--text-muted)]">
-              {completedIds.size}/{steps.length} steps done
+              {completedIds.size}/{steps.length} modules done
             </span>
           </div>
           <h1 className="mt-2 text-[24px] font-semibold tracking-[-0.015em]">{flow.title}</h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">{flow.description}</p>
         </div>
 
-        {mcqPassed ? (
+        <div className="flex items-center gap-2">
+          {learningMode !== null && (
+            <button
+              type="button"
+              onClick={() => setLearningMode(null)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Switch Mode
+            </button>
+          )}
           <Link
-            href={`/candidate/projects?flow=${flow.id}`}
+            href={`/candidate/flows/${flow.id}/test`}
             className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)]"
           >
-            Submit Project <ArrowRight className="h-3.5 w-3.5" />
+            {mcqPassed ? "Retake Final Test" : "Take the Test"} <ArrowRight className="h-3.5 w-3.5" />
           </Link>
-        ) : (
-          <span className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-[12px] font-medium text-[var(--text-muted)]">
-            <Lock className="h-3.5 w-3.5" /> Pass {flow.pass_threshold}% Gate to Submit
-          </span>
-        )}
+        </div>
       </div>
 
-      {/* Curated Free Steps + Per-Step 5-MCQ Checks */}
-      <section className="space-y-3">
-        <h2 className="text-[15px] font-medium">1. Curated Learning Steps &amp; Per-Step Checks (+10 Credits each)</h2>
-        <div className="space-y-2.5">
-          {steps.map((s) => {
-            const done = completedIds.has(s.id);
-            const stepQuestions = mcqs.filter((m) => m.step_id === s.id);
-            const isQuizOpen = openStepQuizId === s.id;
-            return (
-              <div
-                key={s.id}
-                className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4"
-              >
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                  <div className="flex items-start gap-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleStep(s.id)}
-                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border transition ${
-                        done
-                          ? "border-[#27A644] bg-[#27A644]/15 text-[#27A644]"
-                          : "border-[var(--border-strong)] bg-[var(--bg)] text-transparent hover:border-[var(--accent)]"
+      {/* ENTRY CHOICE SCREEN: Start Fresh vs I Already Know Stuff */}
+      {learningMode === null && (
+        <section className="rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] p-6">
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--accent)]">
+            Choose Your Path
+          </p>
+          <h2 className="mt-1 text-[18px] font-semibold">
+            How would you like to approach {flow.title}?
+          </h2>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+            Pick whether you want to learn step-by-step from true basics (like an Oracle free course) or take a quick placement check to skip basics you already know.
+          </p>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={chooseStartFresh}
+              className="flex flex-col justify-between rounded-[12px] border border-[var(--border)] bg-[var(--bg)] p-5 text-left transition hover:border-[var(--accent)]"
+            >
+              <div>
+                <div className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] bg-[#27A644]/15 text-[#27A644]">
+                  <Compass className="h-4 w-4" />
+                </div>
+                <h3 className="mt-3 text-[15px] font-semibold">Start Fresh (From True Basics)</h3>
+                <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
+                  Follow the full {steps.length}-module roadmap.sh syllabus from Module 1 upward—each module pairs curated YouTube, official docs, and GitHub guides with a module MCQ check.
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-[12px] font-medium text-[#27A644]">
+                Start Module 1 <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLearningMode("placement_quiz")}
+              className="flex flex-col justify-between rounded-[12px] border border-[var(--border)] bg-[var(--bg)] p-5 text-left transition hover:border-[var(--accent)]"
+            >
+              <div>
+                <div className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] bg-[var(--accent)]/15 text-[var(--accent)]">
+                  <Zap className="h-4 w-4" />
+                </div>
+                <h3 className="mt-3 text-[15px] font-semibold">I Already Know Stuff</h3>
+                <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
+                  Take a quick {placementQuestions.length || 5}-question placement check to measure what you already know and jump straight to the modules you actually need.
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent)]">
+                Start Placement Check <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* PLACEMENT CHECK ("I Already Know Stuff") */}
+      {learningMode === "placement_quiz" && (
+        <section className="rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] p-6">
+          <h2 className="text-[17px] font-semibold">
+            {flow.title} — Placement Check ({placementQuestions.length} Questions)
+          </h2>
+          <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+            Answer these questions so we can place you at the right module without repeating basics you already mastered.
+          </p>
+
+          <form onSubmit={submitPlacementCheck} className="mt-5 space-y-4">
+            {placementQuestions.map((q, idx) => (
+              <div key={q.id} className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-4">
+                <p className="text-[13px] font-medium">
+                  <span className="mr-2 font-mono text-[12px] text-[var(--text-faint)]">
+                    Q{idx + 1}.
+                  </span>
+                  {q.question}
+                </p>
+                <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                  {(q.options_json || []).map((opt) => (
+                    <label
+                      key={opt}
+                      className={`flex cursor-pointer items-center gap-2 rounded-[6px] border px-3 py-2 text-[12px] ${
+                        placementAnswers[q.id] === opt
+                          ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]"
+                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]"
                       }`}
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    </button>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] text-[var(--text-faint)]">
-                          Step {s.step_order} · {s.level}
+                      <input
+                        type="radio"
+                        name={`place-${q.id}`}
+                        checked={placementAnswers[q.id] === opt}
+                        onChange={() =>
+                          setPlacementAnswers((p) => ({ ...p, [q.id]: opt }))
+                        }
+                        className="accent-[var(--accent)]"
+                      />
+                      <span>{opt}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <button
+              type="submit"
+              className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+            >
+              Evaluate &amp; Place Me
+            </button>
+          </form>
+        </section>
+      )}
+
+      {/* ORACLE-STYLE MODULE-BY-MODULE ROADMAP WORKSPACE */}
+      {(learningMode === "fresh" || learningMode === "placed") && (
+        <>
+          {placementResult && (
+            <div className="rounded-[8px] border border-[#27A644]/30 bg-[#27A644]/10 p-3 text-[12px] text-[#27A644]">
+              {placementResult}
+            </div>
+          )}
+
+          {/* Progress Bar */}
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-medium">Course Progress (roadmap.sh Module Syllabus)</span>
+              <span className="font-mono text-[var(--text-muted)]">
+                {completedIds.size} of {steps.length} Modules Completed
+              </span>
+            </div>
+            <div className="mt-2 h-2 w-full rounded-full bg-[var(--bg)]">
+              <div
+                className="h-2 rounded-full bg-[#27A644] transition-all"
+                style={{
+                  width: `${steps.length > 0 ? Math.round((completedIds.size / steps.length) * 100) : 0}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          {/* 2-Column Module Navigator + Active Module Content */}
+          <div className="grid gap-5 lg:grid-cols-[300px_1fr]">
+            {/* Left: Sequential Module Syllabus */}
+            <aside className="space-y-2 self-start rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3">
+              <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+                Modules ({steps.length})
+              </p>
+              {steps.map((s, idx) => {
+                const done = completedIds.has(s.id);
+                const prevDone = idx === 0 || completedIds.has(steps[idx - 1].id);
+                const unlocked = done || prevDone;
+                const isSelected = idx === activeModuleIdx;
+
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => setActiveModuleIdx(idx)}
+                    className={`flex w-full items-start gap-2.5 rounded-[8px] border p-3 text-left transition ${
+                      isSelected
+                        ? "border-[var(--accent)] bg-[var(--accent)]/10"
+                        : unlocked
+                        ? "border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]"
+                        : "cursor-not-allowed border-transparent bg-[var(--bg)]/50 opacity-55"
+                    }`}
+                  >
+                    <div className="mt-0.5 shrink-0">
+                      {done ? (
+                        <CheckCircle2 className="h-4 w-4 text-[#27A644]" />
+                      ) : unlocked ? (
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full border border-[var(--accent)] font-mono text-[10px] text-[var(--accent)]">
+                          {idx + 1}
                         </span>
-                        {done && (
-                          <span className="font-mono text-[10px] text-[#27A644]">Verified (+10 Credits)</span>
-                        )}
-                      </div>
-                      <h3 className="text-[14px] font-medium">{s.title}</h3>
-                      {s.description && (
-                        <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{s.description}</p>
+                      ) : (
+                        <Lock className="h-4 w-4 text-[var(--text-faint)]" />
                       )}
                     </div>
-                  </div>
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] uppercase text-[var(--text-faint)]">
+                        {s.level}
+                      </p>
+                      <p className="text-[12px] font-medium leading-snug">{s.title}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </aside>
 
-                  <div className="flex flex-wrap items-center gap-2">
+            {/* Right: Active Module Resources + Module MCQ Quiz */}
+            {activeStep && (
+              <div className="space-y-5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                      Module {activeStep.step_order} · {activeStep.level}
+                    </span>
+                    {completedIds.has(activeStep.id) && (
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#27A644]">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Module Completed (+10 Credits)
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-2.5 text-[18px] font-semibold">{activeStep.title}</h2>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
+                    {activeStep.description}
+                  </p>
+                </div>
+
+                {/* Curated Free Learning Sources (YouTube, Docs, GitHub, Community) */}
+                <div className="space-y-2.5 border-t border-[var(--border)] pt-4">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
+                    Where to Learn Free (YouTube · Docs · GitHub · Community)
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
                     <a
-                      href={s.resource_url}
+                      href={activeStep.resource_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+                      className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2.5 text-[12px] font-medium hover:border-[var(--accent)]"
                     >
-                      {s.resource_label} <ExternalLink className="h-3 w-3" />
+                      <span className="flex items-center gap-2 truncate">
+                        <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                        <span className="truncate">Primary: {activeStep.resource_label}</span>
+                      </span>
+                      <ExternalLink className="h-3 w-3 shrink-0" />
                     </a>
-                    {stepQuestions.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setOpenStepQuizId(isQuizOpen ? null : s.id)}
-                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[6px] border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 text-[12px] font-medium text-[var(--text)]"
+
+                    {(activeStep.extra_resources || []).map((res, rIdx) => (
+                      <a
+                        key={rIdx}
+                        href={res.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-[12px] hover:border-[var(--border-strong)]"
                       >
-                        {stepQuestions.length}-MCQ Check
-                        {isQuizOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                      </button>
-                    )}
+                        <span className="flex items-center gap-2 truncate">
+                          {resourceIcon(res.kind)}
+                          <span className="truncate">{res.label}</span>
+                        </span>
+                        <ExternalLink className="h-3 w-3 shrink-0 text-[var(--text-faint)]" />
+                      </a>
+                    ))}
                   </div>
                 </div>
 
-                {stepQuizFeedback[s.id] && (
-                  <p className="mt-2.5 text-[12px] text-[#27A644]">{stepQuizFeedback[s.id]}</p>
-                )}
+                {/* Module MCQ Test */}
+                {activeStepQuestions.length > 0 && (
+                  <div className="space-y-3 border-t border-[var(--border)] pt-4">
+                    <div>
+                      <h3 className="text-[14px] font-semibold">
+                        Module {activeStep.step_order} Check ({activeStepQuestions.length} MCQs · +10 Credits)
+                      </h3>
+                      <p className="text-[12px] text-[var(--text-muted)]">
+                        Score at least 60% to complete this module and unlock the next one.
+                      </p>
+                    </div>
 
-                {isQuizOpen && stepQuestions.length > 0 && (
-                  <div className="mt-4 space-y-3 border-t border-[var(--border)] pt-4">
-                    {stepQuestions.map((sq, qIdx) => (
-                      <div key={sq.id} className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3">
+                    {activeStepQuestions.map((sq, qIdx) => (
+                      <div
+                        key={sq.id}
+                        className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3.5"
+                      >
                         <p className="text-[12px] font-medium">
-                          <span className="mr-1.5 font-mono text-[var(--text-faint)]">Q{qIdx + 1}.</span>
+                          <span className="mr-1.5 font-mono text-[var(--text-faint)]">
+                            Q{qIdx + 1}.
+                          </span>
                           {sq.question}
                         </p>
                         <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
@@ -371,7 +613,9 @@ export default function FlowWorkspacePage() {
                                 type="radio"
                                 name={sq.id}
                                 checked={stepAnswers[sq.id] === opt}
-                                onChange={() => setStepAnswers((p) => ({ ...p, [sq.id]: opt }))}
+                                onChange={() =>
+                                  setStepAnswers((p) => ({ ...p, [sq.id]: opt }))
+                                }
                                 className="accent-[var(--accent)]"
                               />
                               <span>{opt}</span>
@@ -380,113 +624,71 @@ export default function FlowWorkspacePage() {
                         </div>
                       </div>
                     ))}
+
+                    {stepQuizFeedback[activeStep.id] && (
+                      <p className="text-[12px] font-medium text-[#27A644]">
+                        {stepQuizFeedback[activeStep.id]}
+                      </p>
+                    )}
+
                     <button
                       type="button"
-                      onClick={() => submitStepQuiz(s.id, stepQuestions)}
-                      className="inline-flex h-8 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+                      onClick={() => submitModuleQuiz(activeStep.id, activeStepQuestions)}
+                      className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[12px] font-medium text-[var(--btn-primary-fg)]"
                     >
-                      Submit Step Check
+                      Submit Module {activeStep.step_order} Check
                     </button>
                   </div>
                 )}
               </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Mandatory 80% Practical MCQ Gate */}
-      <section className="rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[16px] font-semibold">
-              2. Mandatory {flow.pass_threshold}% Practical MCQ Gate
-            </h2>
-            <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-              Tests real-world workflows, shortcuts, and practical judgment before unlocking submission.
-            </p>
-          </div>
-          {mcqScore !== null && (
-            <span
-              className={`rounded-full px-3 py-1 font-mono text-[12px] font-medium ${
-                mcqPassed
-                  ? "bg-[#27A644]/15 text-[#27A644]"
-                  : "bg-[#EB5757]/15 text-[#EB5757]"
-              }`}
-            >
-              Last Score: {mcqScore}% {mcqPassed ? "✓ Passed" : "— Retry"}
-            </span>
-          )}
-        </div>
-
-        <form onSubmit={submitMcqGate} className="mt-5 space-y-4">
-          {gateMcqs.map((q, idx) => (
-            <div key={q.id} className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-4">
-              <p className="text-[13px] font-medium">
-                <span className="mr-2 font-mono text-[12px] text-[var(--text-faint)]">Q{idx + 1}.</span>
-                {q.question}
-              </p>
-              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-                {(q.options_json || []).map((opt) => (
-                  <label
-                    key={opt}
-                    className={`flex cursor-pointer items-center gap-2 rounded-[6px] border px-3 py-2 text-[12px] ${
-                      mcqAnswers[q.id] === opt
-                        ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]"
-                        : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={q.id}
-                      checked={mcqAnswers[q.id] === opt}
-                      onChange={() => setMcqAnswers((p) => ({ ...p, [q.id]: opt }))}
-                      className="accent-[var(--accent)]"
-                    />
-                    <span>{opt}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          ))}
-
-          {mcqFeedback && (
-            <div
-              className={`rounded-[6px] border p-3 text-[12px] ${
-                mcqPassed
-                  ? "border-[#27A644]/30 bg-[#27A644]/10 text-[#27A644]"
-                  : "border-[#EB5757]/30 bg-[#EB5757]/10 text-[#EB5757]"
-              }`}
-            >
-              {mcqFeedback}
-            </div>
-          )}
-
-          <div className="flex items-center gap-3">
-            <button
-              type="submit"
-              className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)]"
-            >
-              Verify {flow.pass_threshold}% Gate
-            </button>
-            {mcqPassed && (
-              <Link
-                href={`/candidate/projects?flow=${flow.id}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] px-4 text-[13px] font-medium hover:bg-[var(--surface-hover)]"
-              >
-                Go to Project Submission <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
             )}
           </div>
-        </form>
-      </section>
+
+          {/* Mandatory 80% Final Gate Card -> Routes to Dedicated Test Screen */}
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] p-6">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" />
+              <div>
+                <h2 className="text-[16px] font-semibold">
+                  Final Gate: Mandatory {flow.pass_threshold}% Practical Test
+                </h2>
+                <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+                  Ready to unlock Project Submission? Take the dedicated {flow.pass_threshold}% final test on a separate screen (+25 Credits on pass).
+                </p>
+                {mcqScore !== null && (
+                  <p className="mt-1.5 font-mono text-[11px] text-[#27A644]">
+                    Last Attempt: {mcqScore}% {mcqPassed ? "✓ Passed" : "— Retry"}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/candidate/flows/${flow.id}/test`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+              >
+                Take the Test <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              {mcqPassed && (
+                <Link
+                  href={`/candidate/projects?flow=${flow.id}`}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[#27A644]/40 bg-[#27A644]/15 px-4 text-[13px] font-medium text-[#27A644]"
+                >
+                  Submit Project <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
+            </div>
+          </section>
+        </>
+      )}
 
       {/* What to Learn Next Recommendations */}
       {nextFlows.length > 0 && (
         <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[var(--accent)]" />
-            <h2 className="text-[15px] font-semibold">3. What to Learn Next</h2>
+            <h2 className="text-[15px] font-semibold">What to Learn Next</h2>
           </div>
           <p className="mt-1 text-[12px] text-[var(--text-muted)]">
             Recommended Level 2 &amp; follow-up flows once you complete {flow.title}.

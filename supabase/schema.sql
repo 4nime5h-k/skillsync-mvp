@@ -67,7 +67,8 @@ create table if not exists public.flow_steps (
   title text not null,
   resource_url text not null,
   resource_label text not null default 'Resource',
-  description text not null default ''
+  description text not null default '',
+  extra_resources jsonb not null default '[]'::jsonb
 );
 
 create table if not exists public.flow_mcqs (
@@ -116,6 +117,7 @@ create table if not exists public.enrollments (
   flow_id uuid not null references public.flows(id) on delete cascade,
   status text not null default 'active' check (status in ('active', 'archived', 'completed')),
   placed_level text not null default 'beginner' check (placed_level in ('beginner', 'intermediate', 'advanced')),
+  learning_mode text check (learning_mode in ('fresh', 'placed')),
   mcq_score_pct integer,
   mcq_passed boolean not null default false,
   created_at timestamptz not null default now(),
