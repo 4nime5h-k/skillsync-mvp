@@ -53,6 +53,10 @@ create table if not exists public.flows (
   is_paid boolean not null default false,
   price_usd integer not null default 0,
   description text not null default '',
+  project_title text not null default '',
+  project_brief text not null default '',
+  project_requirements text[] not null default '{}',
+  expected_deliverables text[] not null default '{}',
   submission_link_type text not null default 'github' check (submission_link_type in ('figma', 'github', 'url')),
   required_tags text[] not null default '{}',
   pass_threshold integer not null default 80,
@@ -408,6 +412,39 @@ create policy "Authenticated users manage open projects" on public.open_projects
 create policy "Users manage own open project submissions" on public.open_project_submissions for all using (auth.uid() = user_id);
 
 -- ============================================================================
+-- 12. RECRUITER-ONLY PRIVATE CANDIDATE CONTACT INFO (STRICT RLS)
+-- ============================================================================
+create table if not exists public.candidate_contact_info (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  contact_email text not null default '',
+  contact_phone text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.candidate_contact_info enable row level security;
+
+create policy "Candidates read own contact info"
+  on public.candidate_contact_info for select
+  using (auth.uid() = user_id);
+
+create policy "Candidates insert own contact info"
+  on public.candidate_contact_info for insert
+  with check (auth.uid() = user_id);
+
+create policy "Candidates update own contact info"
+  on public.candidate_contact_info for update
+  using (auth.uid() = user_id);
+
+create policy "Recruiters only read candidate contact info"
+  on public.candidate_contact_info for select
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role = 'recruiter'
+    )
+  );
+
+-- ============================================================================
 -- 11. CREDIT TRANSACTIONS & STREAKS + REDDIT-STYLE COMMUNITIES
 -- ============================================================================
 create table if not exists public.credit_transactions (
@@ -520,5 +557,6 @@ grant usage on schema public to anon, authenticated, service_role;
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant select on all tables in schema public to anon;
+revoke select on public.candidate_contact_info from anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant usage, select on all sequences in schema public to authenticated;

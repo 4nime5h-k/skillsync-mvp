@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Archive, ArrowRight, RotateCcw, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { Flow } from "@/lib/types";
+import { FlowCard } from "@/components/flow-card";
 
 interface EnrollmentRow {
   id: string;
@@ -11,7 +13,7 @@ interface EnrollmentRow {
   status: string;
   mcq_passed: boolean;
   mcq_score_pct: number | null;
-  flows: { title: string; badge_name: string } | null;
+  flows: Flow | null;
 }
 
 export default function MyFlowsPage() {
@@ -27,7 +29,7 @@ export default function MyFlowsPage() {
     if (!user) return;
     const { data } = await supabase
       .from("enrollments")
-      .select("id, flow_id, status, mcq_passed, mcq_score_pct, flows(title, badge_name)")
+      .select("id, flow_id, status, mcq_passed, mcq_score_pct, flows(*)")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
     setRows((data as unknown as EnrollmentRow[]) || []);
@@ -69,7 +71,7 @@ export default function MyFlowsPage() {
         <div>
           <h1 className="text-[24px] font-semibold tracking-[-0.015em]">My Flows</h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            Active slots: <span className="font-mono">{activeCount}/3</span>
+            Active slots: <span className="font-mono">{activeCount}/3</span>. Clicking Resume opens the dedicated flow workspace in a new tab.
           </p>
         </div>
         <Link
@@ -91,62 +93,60 @@ export default function MyFlowsPage() {
           No enrolled flows yet.
         </div>
       ) : (
-        <div className="space-y-3">
-          {rows.map((r) => (
-            <div
-              key={r.id}
-              className="flex flex-col justify-between gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[15px] font-semibold">{r.flows?.title}</span>
-                  <span className="rounded-full border border-[var(--border)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                    {r.status}
-                  </span>
-                  {r.mcq_passed && (
-                    <span className="rounded-full bg-[#27A644]/15 px-2 py-0.5 font-mono text-[11px] text-[#27A644]">
-                      MCQ {r.mcq_score_pct}% ✓
-                    </span>
-                  )}
-                </div>
-                <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                  Target badge: {r.flows?.badge_name}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleArchive(r)}
-                  className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border)] px-3 text-[12px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
-                >
-                  {r.status === "active" ? (
-                    <>
-                      <Archive className="h-3.5 w-3.5" /> Archive
-                    </>
-                  ) : (
-                    <>
-                      <RotateCcw className="h-3.5 w-3.5" /> Reactivate
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeEnrollment(r)}
-                  title="Remove flow"
-                  className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Remove
-                </button>
-                <Link
-                  href={`/candidate/flows/${r.flow_id}`}
-                  className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
-                >
-                  Open <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
-          ))}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map((r) => {
+            if (!r.flows) return null;
+            return (
+              <FlowCard
+                key={r.id}
+                flow={r.flows}
+                footer={
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between font-mono text-[11px]">
+                      <span className="rounded-full border border-[var(--border)] px-2 py-0.5 uppercase text-[var(--text-muted)]">
+                        {r.status}
+                      </span>
+                      {r.mcq_passed && (
+                        <span className="rounded-full bg-[#27A644]/15 px-2 py-0.5 text-[#27A644]">
+                          Final Gate {r.mcq_score_pct}% ✓
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        href={`/candidate/flows/${r.flow_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+                      >
+                        Resume <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => toggleArchive(r)}
+                        title={r.status === "active" ? "Archive flow" : "Reactivate flow"}
+                        className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+                      >
+                        {r.status === "active" ? (
+                          <Archive className="h-3.5 w-3.5" />
+                        ) : (
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeEnrollment(r)}
+                        title="Remove flow"
+                        className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                }
+              />
+            );
+          })}
         </div>
       )}
     </div>

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, CheckCircle2, ExternalLink, MessageSquare, Star, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Lock, Mail, MessageSquare, Phone, Star, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { BadgeEmblem } from "@/components/badge-emblem";
 
 type Stage = "applied" | "shortlisted" | "interview" | "offered" | "hired" | "rejected";
 
@@ -45,6 +46,10 @@ export default function RecruiterPipelinePage() {
   const [apps, setApps] = useState<AppRow[]>([]);
   const [badgesByUser, setBadgesByUser] = useState<Record<string, string[]>>({});
   const [subsByUser, setSubsByUser] = useState<Record<string, SubPreview[]>>({});
+  const [contactsByUser, setContactsByUser] = useState<
+    Record<string, { contact_email?: string; contact_phone?: string }>
+  >({});
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [selected, setSelected] = useState<AppRow | null>(null);
   const [note, setNote] = useState("");
   const [noteSaved, setNoteSaved] = useState(false);
@@ -65,14 +70,24 @@ export default function RecruiterPipelinePage() {
 
     const candIds = Array.from(new Set(list.map((a) => a.candidate_id)));
     if (candIds.length > 0) {
-      const [{ data: badgeRows }, { data: subRows }] = await Promise.all([
+      const [{ data: badgeRows }, { data: subRows }, { data: contactRows }] = await Promise.all([
         supabase.from("verified_badges").select("user_id, badge_name").in("user_id", candIds),
         supabase
           .from("submissions")
           .select("id, user_id, submission_url, explanation, is_referred, referral_note, flows(title)")
           .in("user_id", candIds)
           .eq("status", "approved"),
+        supabase
+          .from("candidate_contact_info")
+          .select("user_id, contact_email, contact_phone")
+          .in("user_id", candIds),
       ]);
+
+      const cMap: Record<string, { contact_email?: string; contact_phone?: string }> = {};
+      for (const ct of (contactRows as { user_id: string; contact_email?: string; contact_phone?: string }[]) || []) {
+        cMap[ct.user_id] = ct;
+      }
+      setContactsByUser(cMap);
 
       const bMap: Record<string, string[]> = {};
       for (const b of (badgeRows as { user_id: string; badge_name: string }[]) || []) {
@@ -284,6 +299,66 @@ export default function RecruiterPipelinePage() {
                 </div>
               )}
 
+              {/* Private Recruiter Contact Info */}
+              {(contactsByUser[selected.candidate_id]?.contact_email ||
+                contactsByUser[selected.candidate_id]?.contact_phone) && (
+                <div className="space-y-1.5 rounded-[8px] border border-[#F59E0B]/40 bg-[#F59E0B]/5 p-3 text-[12px]">
+                  <p className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-[#F59E0B]">
+                    <Lock className="h-3 w-3" /> Private Recruiter Contact
+                  </p>
+                  {contactsByUser[selected.candidate_id]?.contact_email && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Mail className="h-3.5 w-3.5" />
+                        {contactsByUser[selected.candidate_id].contact_email}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(
+                            contactsByUser[selected.candidate_id].contact_email!
+                          );
+                          setCopiedKey("email");
+                          setTimeout(() => setCopiedKey(null), 1500);
+                        }}
+                        className="text-[var(--text-muted)] hover:text-[var(--text)]"
+                      >
+                        {copiedKey === "email" ? (
+                          <Check className="h-3.5 w-3.5 text-[#27A644]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  )}
+                  {contactsByUser[selected.candidate_id]?.contact_phone && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Phone className="h-3.5 w-3.5" />
+                        {contactsByUser[selected.candidate_id].contact_phone}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(
+                            contactsByUser[selected.candidate_id].contact_phone!
+                          );
+                          setCopiedKey("phone");
+                          setTimeout(() => setCopiedKey(null), 1500);
+                        }}
+                        className="text-[var(--text-muted)] hover:text-[var(--text)]"
+                      >
+                        {copiedKey === "phone" ? (
+                          <Check className="h-3.5 w-3.5 text-[#27A644]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Verified Badges */}
               <div>
                 <p className="text-[12px] font-medium text-[var(--text-muted)]">Verified Badges</p>
@@ -292,12 +367,7 @@ export default function RecruiterPipelinePage() {
                     <span className="text-[12px] text-[var(--text-faint)]">None</span>
                   ) : (
                     (badgesByUser[selected.candidate_id] || []).map((b) => (
-                      <span
-                        key={b}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#27A644]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#27A644]"
-                      >
-                        <CheckCircle2 className="h-3 w-3" /> {b}
-                      </span>
+                      <BadgeEmblem key={b} badgeName={b} compact />
                     ))
                   )}
                 </div>

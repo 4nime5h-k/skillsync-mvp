@@ -10,6 +10,8 @@ import {
   Building2,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Coins,
   Compass,
   FileCheck2,
@@ -59,6 +61,7 @@ interface NavItem {
   label: string;
   href: string;
   icon: NavIconName;
+  section?: string;
 }
 
 const ICONS: Record<NavIconName, React.ComponentType<{ className?: string }>> = {
@@ -83,37 +86,37 @@ const ICONS: Record<NavIconName, React.ComponentType<{ className?: string }>> = 
 
 const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   candidate: [
-    { label: "Home", href: "/candidate", icon: "home" },
-    { label: "My Flows", href: "/candidate/flows", icon: "flows" },
-    { label: "Browse Flows", href: "/candidate/browse", icon: "browse" },
-    { label: "Projects", href: "/candidate/projects", icon: "projects" },
-    { label: "Open Projects", href: "/candidate/open-projects", icon: "openProjects" },
-    { label: "Credits", href: "/candidate/credits", icon: "credits" },
-    { label: "Community", href: "/candidate/community", icon: "community" },
-    { label: "Jobs", href: "/candidate/jobs", icon: "jobs" },
-    { label: "Messages", href: "/candidate/messages", icon: "messages" },
-    { label: "Credentials", href: "/candidate/credentials", icon: "credentials" },
-    { label: "Profile", href: "/candidate/profile", icon: "profile" },
+    { label: "Home", href: "/candidate", icon: "home", section: "Learn" },
+    { label: "My Flows", href: "/candidate/flows", icon: "flows", section: "Learn" },
+    { label: "Browse Flows", href: "/candidate/browse", icon: "browse", section: "Learn" },
+    { label: "Projects", href: "/candidate/projects", icon: "projects", section: "Build & Earn" },
+    { label: "Open Projects", href: "/candidate/open-projects", icon: "openProjects", section: "Build & Earn" },
+    { label: "Credits", href: "/candidate/credits", icon: "credits", section: "Build & Earn" },
+    { label: "Credentials", href: "/candidate/credentials", icon: "credentials", section: "Build & Earn" },
+    { label: "Jobs", href: "/candidate/jobs", icon: "jobs", section: "Connect" },
+    { label: "Community", href: "/candidate/community", icon: "community", section: "Connect" },
+    { label: "Messages", href: "/candidate/messages", icon: "messages", section: "Connect" },
+    { label: "Profile", href: "/candidate/profile", icon: "profile", section: "Connect" },
   ],
   expert: [
-    { label: "Home", href: "/expert", icon: "home" },
-    { label: "Review Queue", href: "/expert/reviews", icon: "reviews" },
-    { label: "My Flows", href: "/expert/flows", icon: "flows" },
-    { label: "Open Projects", href: "/expert/open-projects", icon: "openProjects" },
-    { label: "Community", href: "/expert/community", icon: "community" },
-    { label: "Messages", href: "/expert/messages", icon: "messages" },
-    { label: "Profile", href: "/expert/profile", icon: "profile" },
+    { label: "Home", href: "/expert", icon: "home", section: "Validate" },
+    { label: "Review Queue", href: "/expert/reviews", icon: "reviews", section: "Validate" },
+    { label: "My Flows", href: "/expert/flows", icon: "flows", section: "Create" },
+    { label: "Open Projects", href: "/expert/open-projects", icon: "openProjects", section: "Create" },
+    { label: "Community", href: "/expert/community", icon: "community", section: "Connect" },
+    { label: "Messages", href: "/expert/messages", icon: "messages", section: "Connect" },
+    { label: "Profile", href: "/expert/profile", icon: "profile", section: "Connect" },
   ],
   recruiter: [
-    { label: "Overview", href: "/recruiter", icon: "overview" },
-    { label: "Jobs", href: "/recruiter/jobs", icon: "jobs" },
-    { label: "Pipeline", href: "/recruiter/pipeline", icon: "pipeline" },
-    { label: "Talent Search", href: "/recruiter/talent", icon: "search" },
-    { label: "Sponsored Flows", href: "/recruiter/flows", icon: "flows" },
-    { label: "Open Challenges", href: "/recruiter/open-projects", icon: "openProjects" },
-    { label: "Community", href: "/recruiter/community", icon: "community" },
-    { label: "Messages", href: "/recruiter/messages", icon: "messages" },
-    { label: "Company Profile", href: "/recruiter/profile", icon: "company" },
+    { label: "Overview", href: "/recruiter", icon: "overview", section: "Hire" },
+    { label: "Jobs", href: "/recruiter/jobs", icon: "jobs", section: "Hire" },
+    { label: "Pipeline", href: "/recruiter/pipeline", icon: "pipeline", section: "Hire" },
+    { label: "Talent Search", href: "/recruiter/talent", icon: "search", section: "Hire" },
+    { label: "Sponsored Flows", href: "/recruiter/flows", icon: "flows", section: "Sponsor" },
+    { label: "Open Challenges", href: "/recruiter/open-projects", icon: "openProjects", section: "Sponsor" },
+    { label: "Community", href: "/recruiter/community", icon: "community", section: "Connect" },
+    { label: "Messages", href: "/recruiter/messages", icon: "messages", section: "Connect" },
+    { label: "Company Profile", href: "/recruiter/profile", icon: "company", section: "Connect" },
   ],
 };
 
@@ -266,28 +269,42 @@ export function PortalShell({
             </button>
           </div>
 
-          {/* Nav Links */}
-          <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
-            {navItems.map((item) => {
+          {/* Nav Links (Grouped & Breathable) */}
+          <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3">
+            {navItems.map((item, idx) => {
               const Icon = ICONS[item.icon];
               const active =
                 item.href === `/${profile.role}`
                   ? pathname === item.href
                   : pathname === item.href || pathname.startsWith(item.href + "/");
+              const showSection =
+                !collapsed &&
+                item.section &&
+                (idx === 0 || navItems[idx - 1]?.section !== item.section);
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  title={collapsed ? item.label : undefined}
-                  className={`flex h-8 items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] font-medium transition duration-150 ${
-                    active
-                      ? "bg-[var(--surface-hover)] text-[var(--text)]"
-                      : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-secondary)]"
-                  } ${collapsed ? "justify-center px-0" : ""}`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                </Link>
+                <div key={item.href}>
+                  {showSection && (
+                    <p
+                      className={`px-2.5 pb-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)] ${
+                        idx === 0 ? "pt-0" : "pt-3"
+                      }`}
+                    >
+                      {item.section}
+                    </p>
+                  )}
+                  <Link
+                    href={item.href}
+                    title={collapsed ? item.label : undefined}
+                    className={`flex h-8 items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] font-medium transition duration-150 ${
+                      active
+                        ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                        : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-secondary)]"
+                    } ${collapsed ? "justify-center px-0" : ""}`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                </div>
               );
             })}
           </nav>
@@ -368,7 +385,7 @@ export function PortalShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Header Bar (56px height, 1px bottom border) */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--bg)]/95 px-4 backdrop-blur-sm sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileNav(true)}
@@ -377,6 +394,26 @@ export function PortalShell({
             >
               <Menu className="h-4 w-4" />
             </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => window.history.back()}
+                title="Back"
+                aria-label="Go back"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => window.history.forward()}
+                title="Forward"
+                aria-label="Go forward"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
             <div className="flex items-center gap-2 text-[13px]">
               <span className="text-[var(--text-muted)]">{roleLabel(profile.role)}</span>
               <span className="text-[var(--text-faint)]">/</span>

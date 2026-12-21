@@ -576,8 +576,8 @@ export default function FlowWorkspacePage() {
                   </div>
                 </div>
 
-                {/* Module MCQ Test */}
-                {activeStepQuestions.length > 0 && (
+                {/* Module MCQ Test (or Mark Complete if custom flow has 0 module MCQs) */}
+                {activeStepQuestions.length > 0 ? (
                   <div className="space-y-3 border-t border-[var(--border)] pt-4">
                     <div>
                       <h3 className="text-[14px] font-semibold">
@@ -639,16 +639,37 @@ export default function FlowWorkspacePage() {
                       Submit Module {activeStep.step_order} Check
                     </button>
                   </div>
+                ) : (
+                  <div className="border-t border-[var(--border)] pt-4">
+                    <button
+                      type="button"
+                      onClick={() => submitModuleQuiz(activeStep.id, [])}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+                    >
+                      Complete Module {activeStep.step_order} &amp; Continue <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
             )}
           </div>
 
           {/* Mandatory 80% Final Gate Card -> Routes to Dedicated Test Screen */}
-          <section className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] p-6">
+          <section
+            className={`flex flex-wrap items-center justify-between gap-4 rounded-[12px] border p-6 ${
+              steps.length > 0 && completedIds.size >= steps.length
+                ? "border-[#27A644]/50 bg-[#27A644]/5"
+                : "border-[var(--border-strong)] bg-[var(--surface)]"
+            }`}
+          >
             <div className="flex items-start gap-3">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" />
               <div>
+                {steps.length > 0 && completedIds.size >= steps.length && (
+                  <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-[#27A644]">
+                    All Modules Completed — Ready for Final Test
+                  </p>
+                )}
                 <h2 className="text-[16px] font-semibold">
                   Final Gate: Mandatory {flow.pass_threshold}% Practical Test
                 </h2>

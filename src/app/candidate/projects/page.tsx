@@ -237,9 +237,35 @@ function ProjectsInner() {
             <span className="inline-flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5" /> Pass the {selectedFlow.pass_threshold}% practical MCQ gate in this flow first.
             </span>
-            <Link href={`/candidate/flows/${selectedFlow.id}`} className="underline">
-              Open Flow →
+            <Link href={`/candidate/flows/${selectedFlow.id}/test`} className="underline">
+              Take the Test →
             </Link>
+          </div>
+        )}
+
+        {selectedFlow && unlockedForSubmit && (
+          <div className="rounded-[10px] border border-[#27A644]/35 bg-[#27A644]/5 p-4 space-y-2.5">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-[#27A644]">
+              Project Assignment Brief
+            </p>
+            <h3 className="text-[15px] font-semibold">
+              {selectedFlow.project_title || `${selectedFlow.title} — Capstone Project`}
+            </h3>
+            <p className="text-[12px] leading-relaxed text-[var(--text-secondary)]">
+              {selectedFlow.project_brief || selectedFlow.description}
+            </p>
+            {selectedFlow.project_requirements && selectedFlow.project_requirements.length > 0 && (
+              <ul className="space-y-1 pt-1 text-[12px] text-[var(--text-muted)]">
+                {selectedFlow.project_requirements.map((r, i) => (
+                  <li key={i}>• {r}</li>
+                ))}
+              </ul>
+            )}
+            {selectedFlow.expected_deliverables && selectedFlow.expected_deliverables.length > 0 && (
+              <p className="pt-1 font-mono text-[11px] text-[var(--text-secondary)]">
+                Deliverables: {selectedFlow.expected_deliverables.join(" · ")}
+              </p>
+            )}
           </div>
         )}
 

@@ -14,6 +14,7 @@ import {
   FolderGit2,
   Globe,
   Link2,
+  Lock,
   MapPin,
   Plus,
   Trash2,
@@ -93,6 +94,10 @@ export default function CandidateProfilePage() {
   const [customLinks, setCustomLinks] = useState<CustomLinkItem[]>([]);
   const [externalCerts, setExternalCerts] = useState<ExternalCertItem[]>([]);
   const [customSections, setCustomSections] = useState<CustomSectionItem[]>([]);
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [savingContact, setSavingContact] = useState(false);
+  const [contactSavedMsg, setContactSavedMsg] = useState(false);
 
   const load = async () => {
     const supabase = createClient();
@@ -101,7 +106,7 @@ export default function CandidateProfilePage() {
     } = await supabase.auth.getUser();
     if (!user) return;
 
-    const [{ data: p }, { data: b }, { data: s }, { data: os }, { data: apps }] =
+    const [{ data: p }, { data: b }, { data: s }, { data: os }, { data: apps }, { data: priv }] =
       await Promise.all([
         supabase.from("profiles").select("*").eq("id", user.id).single(),
         supabase
@@ -124,7 +129,17 @@ export default function CandidateProfilePage() {
           .select("id, stage, updated_at, jobs(title, company, location)")
           .eq("candidate_id", user.id)
           .order("updated_at", { ascending: false }),
+        supabase
+          .from("candidate_contact_info")
+          .select("contact_email, contact_phone")
+          .eq("user_id", user.id)
+          .maybeSingle(),
       ]);
+
+    if (priv) {
+      setContactEmail(priv.contact_email || "");
+      setContactPhone(priv.contact_phone || "");
+    }
 
     const prof = p as Profile | null;
     if (prof) {
@@ -559,6 +574,71 @@ export default function CandidateProfilePage() {
             ))}
           </div>
         )}
+      </section>
+
+      {/* 5B. Private Recruiter Contact Info (Strict RLS) */}
+      <section className="rounded-[12px] border border-[#F59E0B]/40 bg-[var(--surface)] p-6">
+        <div className="flex items-start gap-2.5">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" />
+          <div>
+            <h2 className="text-[15px] font-semibold">Private Recruiter Contact Info</h2>
+            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+              Only verified Recruiters can view your mobile number and contact email. Hidden from public profiles and Expert Validators.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-[12px] font-medium">Direct Email for Recruiters</label>
+            <input
+              type="email"
+              value={contactEmail}
+              onChange={(e) => setContactEmail(e.target.value)}
+              placeholder="you@domain.com"
+              className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[12px] font-medium">Mobile / WhatsApp Number</label>
+            <input
+              type="tel"
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              placeholder="+91 98765 43210"
+              className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+            />
+          </div>
+        </div>
+        <div className="mt-3 flex items-center gap-3">
+          <button
+            type="button"
+            disabled={savingContact}
+            onClick={async () => {
+              if (!profile) return;
+              setSavingContact(true);
+              setContactSavedMsg(false);
+              const supabase = createClient();
+              await supabase.from("candidate_contact_info").upsert(
+                {
+                  user_id: profile.id,
+                  contact_email: contactEmail.trim(),
+                  contact_phone: contactPhone.trim(),
+                },
+                { onConflict: "user_id" }
+              );
+              setSavingContact(false);
+              setContactSavedMsg(true);
+            }}
+            className="h-8 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+          >
+            {savingContact ? "Saving..." : "Save Private Contact"}
+          </button>
+          {contactSavedMsg && (
+            <span className="inline-flex items-center gap-1 text-[12px] text-[#27A644]">
+              <Check className="h-3.5 w-3.5" /> Saved securely
+            </span>
+          )}
+        </div>
       </section>
 
       {/* 6. Custom Sections (Education, Hackathons, Awards, etc.) */}

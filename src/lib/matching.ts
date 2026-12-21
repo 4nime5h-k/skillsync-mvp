@@ -1,3 +1,5 @@
+import { normalizeTag } from "./tag-dictionary";
+
 export interface TagMatchResult {
   score: number;
   matchedTags: string[];
@@ -8,17 +10,19 @@ export function evaluateTagMatch(
   submittedTags: string[],
   requiredTags: string[]
 ): TagMatchResult {
-  const normRequired = requiredTags.map((t) => t.trim()).filter(Boolean);
+  const normRequired = requiredTags.map((t) => normalizeTag(t)).filter(Boolean);
   if (normRequired.length === 0) {
     return { score: 100, matchedTags: [], missingTags: [] };
   }
 
-  const submittedLower = new Set(submittedTags.map((t) => t.trim().toLowerCase()));
+  const submittedCanonical = new Set(
+    submittedTags.map((t) => normalizeTag(t).toLowerCase()).filter(Boolean)
+  );
   const matchedTags: string[] = [];
   const missingTags: string[] = [];
 
   for (const req of normRequired) {
-    if (submittedLower.has(req.toLowerCase())) {
+    if (submittedCanonical.has(req.toLowerCase())) {
       matchedTags.push(req);
     } else {
       missingTags.push(req);

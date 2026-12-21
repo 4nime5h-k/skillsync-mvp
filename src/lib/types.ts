@@ -70,6 +70,10 @@ export interface Flow {
   is_paid?: boolean;
   price_usd?: number;
   description: string;
+  project_title?: string;
+  project_brief?: string;
+  project_requirements?: string[];
+  expected_deliverables?: string[];
   submission_link_type: SubmissionLinkType;
   required_tags: string[];
   pass_threshold: number;

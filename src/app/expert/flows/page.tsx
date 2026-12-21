@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Edit3, Plus, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Flow, SkillLevel, SubmissionLinkType, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
+import { FlowCard } from "@/components/flow-card";
 
 interface StepDraft {
   title: string;
@@ -62,25 +64,6 @@ export default function ExpertFlowsPage() {
       void load();
     });
   }, []);
-
-  const openCreate = () => {
-    setEditingFlowId(null);
-    setTitle("");
-    setSlug("");
-    setBadgeName("");
-    setTrack(TRACK_OPTIONS[0].id);
-    setSubSkill("HTML");
-    setDescription("");
-    setLinkType("github");
-    setPassThreshold(80);
-    setLevelTier(1);
-    setIsPaid(false);
-    setPriceUsd(19);
-    setRequiredTags([]);
-    setSteps([{ title: "", level: "beginner", resource_label: "", resource_url: "", description: "" }]);
-    setMcqs([{ question: "", optionsText: "Option A, Option B, Option C, Option D", correct_answer: "Option A" }]);
-    setDrawerOpen(true);
-  };
 
   const openEdit = async (flow: Flow) => {
     const supabase = createClient();
@@ -265,77 +248,62 @@ export default function ExpertFlowsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
+        <Link
+          href="/expert/flows/new"
+          target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
         >
-          <Plus className="h-3.5 w-3.5" /> New Flow
-        </button>
+          <Plus className="h-3.5 w-3.5" /> Create Flow
+        </Link>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {flows.map((flow) => (
-          <div
+          <FlowCard
             key={flow.id}
-            className={`flex flex-col justify-between gap-3 rounded-[12px] border bg-[var(--surface)] p-4 sm:flex-row sm:items-center ${
-              flow.is_expert_designed ? "border-[#D946EF]/45" : "border-[var(--border)]"
-            }`}
-          >
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[15px] font-semibold">{flow.title}</span>
-                {flow.is_expert_designed && (
-                  <span className="rounded-full border border-[#D946EF]/40 bg-[#D946EF]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#D946EF]">
-                    Designed by Expert Validator
+            flow={flow}
+            footer={
+              <div className="space-y-2">
+                <div className="flex items-center justify-between font-mono text-[11px]">
+                  <span
+                    className={`rounded-full px-2 py-0.5 uppercase ${
+                      flow.status === "published"
+                        ? "bg-[#27A644]/15 text-[#27A644]"
+                        : "bg-[#F0BF00]/15 text-[#F0BF00]"
+                    }`}
+                  >
+                    {flow.status}
                   </span>
-                )}
-                <span
-                  className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase ${
-                    flow.status === "published"
-                      ? "bg-[#27A644]/15 text-[#27A644]"
-                      : "bg-[#F0BF00]/15 text-[#F0BF00]"
-                  }`}
-                >
-                  {flow.status}
-                </span>
-                <span className="rounded-[5px] border border-[var(--border)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                  {flow.badge_name}
-                </span>
-                <span className="rounded-[5px] border border-[var(--border)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
-                  {flow.is_paid ? `$${flow.price_usd ?? 19}` : "Free"}
-                </span>
+                  <span className="text-[var(--text-faint)]">Gate {flow.pass_threshold}%</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleStatus(flow)}
+                    className="h-8 flex-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+                  >
+                    {flow.status === "published" ? "Draft" : "Publish"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(flow)}
+                    className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                  >
+                    <Edit3 className="h-3 w-3" /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteFlow(flow)}
+                    title="Remove flow"
+                    className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
               </div>
-              <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-                {flow.track} · {flow.sub_skill} · Link: {flow.submission_link_type.toUpperCase()} · Gate: {flow.pass_threshold}%
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => toggleStatus(flow)}
-                className="h-8 rounded-[6px] border border-[var(--border)] px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
-              >
-                {flow.status === "published" ? "Move to Draft" : "Publish"}
-              </button>
-              <button
-                type="button"
-                onClick={() => openEdit(flow)}
-                className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
-              >
-                <Edit3 className="h-3 w-3" /> Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => deleteFlow(flow)}
-                title="Remove flow"
-                className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
-              >
-                <Trash2 className="h-3 w-3" /> Remove
-              </button>
-            </div>
-          </div>
+            }
+          />
         ))}
       </div>
 

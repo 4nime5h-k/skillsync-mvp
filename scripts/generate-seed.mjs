@@ -275,6 +275,10 @@ alter table public.flows add column if not exists is_expert_designed boolean not
 alter table public.flows add column if not exists is_recruiter_designed boolean not null default false;
 alter table public.flows add column if not exists is_paid boolean not null default false;
 alter table public.flows add column if not exists price_usd integer not null default 0;
+alter table public.flows add column if not exists project_title text not null default '';
+alter table public.flows add column if not exists project_brief text not null default '';
+alter table public.flows add column if not exists project_requirements text[] not null default '{}';
+alter table public.flows add column if not exists expected_deliverables text[] not null default '{}';
 
 alter table public.flow_mcqs add column if not exists step_id uuid references public.flow_steps(id) on delete cascade;
 
@@ -474,14 +478,81 @@ grant select, insert, update, delete on public.open_projects to authenticated;
 grant select on public.open_projects to anon;
 grant select, insert, update, delete on public.open_project_submissions to authenticated;
 
+create table if not exists public.candidate_contact_info (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  contact_email text not null default '',
+  contact_phone text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.candidate_contact_info enable row level security;
+
+do $$ begin
+  create policy "Candidates read own contact info" on public.candidate_contact_info for select using (auth.uid() = user_id);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Candidates insert own contact info" on public.candidate_contact_info for insert with check (auth.uid() = user_id);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Candidates update own contact info" on public.candidate_contact_info for update using (auth.uid() = user_id);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "Recruiters only read candidate contact info" on public.candidate_contact_info for select using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'recruiter')
+  );
+exception when duplicate_object then null; end $$;
+
+revoke select on public.candidate_contact_info from anon;
+grant select, insert, update on public.candidate_contact_info to authenticated;
+
 -- ============================================================================
 -- 1. 24 PLAYABLE FLOWS (LEVEL 1 + LEVEL 2 + EXPERT-DESIGNED MAGENTA FLOWS)
 -- ============================================================================
-insert into public.flows (id, title, slug, badge_name, track, sub_skill, prerequisite_flow_ids, next_flow_ids, level_tier, is_expert_designed, is_paid, price_usd, description, submission_link_type, required_tags, pass_threshold, status) values
+insert into public.flows (id, title, slug, badge_name, track, sub_skill, prerequisite_flow_ids, next_flow_ids, level_tier, is_expert_designed, is_paid, price_usd, description, project_title, project_brief, project_requirements, expected_deliverables, submission_link_type, required_tags, pass_threshold, status) values
 `;
 
+const CUSTOM_PROJECTS = {
+  "20000000-0000-0000-0000-000000000001": [
+    "SaaS Onboarding & Dashboard Prototype in Figma",
+    "Design a clean 3-screen SaaS onboarding and analytics dashboard flow in Figma using 8pt spacing, Auto-Layout, and WCAG AA contrast.",
+    ["Use Auto-Layout with Hug/Fill constraints on all cards and navbars", "Define a clear typographic hierarchy (H1/H2/Body/Mono)", "Include Desktop (1440px) and Mobile (375px) frames"],
+    ["Public Figma link with View/Inspect access", "Short written explanation of spacing, contrast & UX tradeoffs"]
+  ],
+  "20000000-0000-0000-0000-000000000005": [
+    "Semantic & Accessible Portfolio Page",
+    "Build a single-page developer portfolio using pure semantic HTML5 landmarks, accessible forms, and keyboard navigation.",
+    ["Use <header>, <nav>, <main>, <article>, and <footer> landmarks (zero div soup)", "Pair every form input with <label for=...> and aria-describedby", "Include OpenGraph meta tags and clean alt attributes"],
+    ["Public GitHub repository URL", "Written accessibility & semantic structure summary"]
+  ],
+  "20000000-0000-0000-0000-000000000006": [
+    "Responsive Multi-Column Bento Grid Layout",
+    "Implement a responsive SaaS dashboard layout using CSS Grid, Flexbox, border-box sizing, and mobile-first media queries.",
+    ["Use box-sizing: border-box and rem/clamp() fluid typography", "Build 1D navbars with Flexbox and 2D Bento cards with CSS Grid", "Verify zero horizontal overflow at 375px and 1440px"],
+    ["Public GitHub repository URL", "Written breakdown of Flexbox vs Grid choices & CLS prevention"]
+  ],
+  "20000000-0000-0000-0000-000000000007": [
+    "Interactive Issue Tracker with Async Fetch",
+    "Build a vanilla JavaScript issue tracker using event delegation, local state, and async/await fetch with explicit error handling.",
+    ["Use event delegation on list containers instead of per-item listeners", "Check response.ok on all fetch calls and handle 404/500 states", "Persist filter/search state cleanly without page reloads"],
+    ["Public GitHub repository URL", "Written explanation of DOM event delegation & async error handling"]
+  ],
+};
+
 sql += FLOWS.map((f) => {
-  return `  ('${f.id}', '${esc(f.title)}', '${esc(f.slug)}', '${esc(f.badge)}', '${esc(f.track)}', '${esc(f.sub_skill)}', ${uuidArrSql(f.prereqs)}, ${uuidArrSql(f.next)}, ${f.tier}, ${f.expert}, ${f.paid}, ${f.price}, '${esc(f.desc)}', '${f.link}', ${textArrSql(f.tags)}, 80, 'published')`;
+  const proj = CUSTOM_PROJECTS[f.id] || [
+    `${f.title} — Capstone Implementation`,
+    `Build and ship a practical ${f.title} project demonstrating real-world workflows, clean structure, and edge-case handling across ${f.tags.join(", ")}.`,
+    [
+      `Apply core ${f.sub_skill} patterns covered in Modules 1–5`,
+      `Include clean documentation/README explaining setup and architecture`,
+      `Verify edge cases, error handling, and production readiness`
+    ],
+    [
+      `Valid ${f.link.toUpperCase()} submission URL`,
+      `Written defense explaining architecture, tradeoffs, and verification`
+    ]
+  ];
+  return `  ('${f.id}', '${esc(f.title)}', '${esc(f.slug)}', '${esc(f.badge)}', '${esc(f.track)}', '${esc(f.sub_skill)}', ${uuidArrSql(f.prereqs)}, ${uuidArrSql(f.next)}, ${f.tier}, ${f.expert}, ${f.paid}, ${f.price}, '${esc(f.desc)}', '${esc(proj[0])}', '${esc(proj[1])}', ${textArrSql(proj[2])}, ${textArrSql(proj[3])}, '${f.link}', ${textArrSql(f.tags)}, 80, 'published')`;
 }).join(",\n");
 
 sql += `\non conflict (id) do update set
@@ -496,6 +567,10 @@ sql += `\non conflict (id) do update set
   is_paid = excluded.is_paid,
   price_usd = excluded.price_usd,
   description = excluded.description,
+  project_title = excluded.project_title,
+  project_brief = excluded.project_brief,
+  project_requirements = excluded.project_requirements,
+  expected_deliverables = excluded.expected_deliverables,
   required_tags = excluded.required_tags;\n\n`;
 
 // Curated multi-source free resources (Top YouTube Channels, Official Docs, GitHub Repos, Community Picks)

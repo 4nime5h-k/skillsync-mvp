@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, Award, CheckCircle2, ExternalLink, Sparkles } from "lucide-react";
+import { ArrowRight, ExternalLink, Sparkles } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { BadgeEmblem } from "@/components/badge-emblem";
 
 export default async function CandidateCredentialsPage() {
   const { profile } = await requireRole(["candidate"]);
@@ -60,23 +61,14 @@ export default async function CandidateCredentialsPage() {
             const flw = b.flows as { title?: string } | null;
             const issuer = b.profiles as { full_name?: string; username?: string } | null;
             return (
-              <div
+              <BadgeEmblem
                 key={String(b.id)}
-                className="flex items-start gap-3 rounded-[12px] border border-[#27A644]/30 bg-[#27A644]/10 p-5"
-              >
-                <Award className="mt-0.5 h-5 w-5 shrink-0 text-[#27A644]" />
-                <div>
-                  <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#27A644]">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {String(b.badge_name)}
-                  </p>
-                  <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">{flw?.title}</p>
-                  <p className="mt-2 font-mono text-[11px] text-[var(--text-muted)]">
-                    Issued by {issuer?.full_name || issuer?.username || "Expert Validator"} ·{" "}
-                    {new Date(String(b.awarded_at)).toLocaleDateString()}
-                  </p>
-                </div>
-              </div>
+                badgeName={String(b.badge_name)}
+                flowTitle={flw?.title}
+                issuerName={issuer?.full_name || issuer?.username || "Expert Validator"}
+                awardedAt={String(b.awarded_at)}
+                recipientName={profile.full_name || profile.username}
+              />
             );
           })}
         </div>

@@ -95,6 +95,35 @@ export default async function CandidateCreditsPage() {
         </div>
       </div>
 
+      {/* Rank Tier Progress Bar */}
+      <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[14px] font-semibold">
+              Rank Progression — <span className={tier.color}>{tier.label}</span>
+            </h2>
+            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+              Rank Score = (Verified Badges × 100) + Credits + (Streak Days × 15)
+            </p>
+          </div>
+          <span className="font-mono text-[12px] text-[var(--text-secondary)]">
+            {rankScore} / 1000 pts
+          </span>
+        </div>
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--bg)]">
+          <div
+            className="h-2 rounded-full bg-[#10B981] transition-all"
+            style={{ width: `${Math.min(100, Math.round((rankScore / 1000) * 100))}%` }}
+          />
+        </div>
+        <div className="mt-2 flex justify-between font-mono text-[10px] text-[var(--text-faint)]">
+          <span>Builder (0)</span>
+          <span>Silver (200)</span>
+          <span>Gold (500)</span>
+          <span>Platinum (1000+)</span>
+        </div>
+      </div>
+
       {/* How Credits Work */}
       <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
         <div className="flex items-center gap-2">

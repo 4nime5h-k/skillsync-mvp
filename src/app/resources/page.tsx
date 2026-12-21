@@ -86,7 +86,7 @@ export default async function ResourcesPage() {
           Every flow pairs free external resources with an 80% practical MCQ gate, tag-filtered submission, and human Expert Validation.
         </p>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {flows.map((flow) => (
             <div
               key={flow.id}

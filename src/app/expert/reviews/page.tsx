@@ -180,10 +180,10 @@ export default function ExpertReviewsPage() {
       })
       .eq("id", selected.id);
 
-    // Update existing application if candidate already applied
+    // Upsert application so referred candidate is pinned at top of Recruiter's pipeline
     const { data: existingApp } = await supabase
       .from("applications")
-      .select("id")
+      .select("id, stage")
       .eq("job_id", referralJobId)
       .eq("candidate_id", selected.user_id)
       .maybeSingle();
@@ -196,6 +196,15 @@ export default function ExpertReviewsPage() {
           referral_note: referralNote.trim(),
         })
         .eq("id", existingApp.id);
+    } else {
+      await supabase.from("applications").insert({
+        job_id: referralJobId,
+        candidate_id: selected.user_id,
+        stage: "applied",
+        is_referred: true,
+        referral_note: referralNote.trim(),
+        match_score: selected.match_score || 100,
+      });
     }
 
     let targetRecruiterId = job?.recruiter_id || null;
