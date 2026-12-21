@@ -34,13 +34,24 @@ export default async function PublicProfilePage({
     .eq("username", username)
     .maybeSingle();
 
-  if (!profile) {
+  if (!profile || profile.role === "recruiter") {
     return (
       <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--text)]">
         <PublicNavbar />
         <main className="mx-auto max-w-3xl flex-1 px-4 py-24 text-center">
-          <p className="font-mono text-[12px] text-[var(--text-muted)]">404</p>
-          <h1 className="mt-2 text-[24px] font-semibold">@{username} not found</h1>
+          <p className="font-mono text-[12px] text-[var(--text-muted)]">
+            {profile?.role === "recruiter" ? "PRIVATE" : "404"}
+          </p>
+          <h1 className="mt-2 text-[24px] font-semibold">
+            {profile?.role === "recruiter"
+              ? "Recruiter profiles are private"
+              : `@${username} not found`}
+          </h1>
+          <p className="mt-2 text-[13px] text-[var(--text-muted)]">
+            {profile?.role === "recruiter"
+              ? "Recruiter contact details and personal profiles are hidden from public, candidate, and validator views."
+              : "This profile does not exist."}
+          </p>
           <Link href="/" className="mt-6 inline-block text-[13px] text-[var(--accent)] hover:underline">
             Back to SkillSync
           </Link>

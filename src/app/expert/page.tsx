@@ -205,12 +205,16 @@ export default async function ExpertHomePage() {
 
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="flex items-center justify-between">
-            <p className="text-[12px] font-medium text-[var(--text-muted)]">Recruiter Trust Score</p>
-            <Star className="h-4 w-4 text-[#27A644]" />
+            <p className="text-[12px] font-medium text-[var(--text-muted)]">
+              Play Store Weighted Rating
+            </p>
+            <Star className="h-4 w-4 text-[#F59E0B]" />
           </div>
-          <p className="mt-2 font-mono text-[24px] font-semibold text-[#27A644]">{trustPct}%</p>
+          <p className="mt-2 font-mono text-[24px] font-semibold text-[#27A644]">
+            {((trustPct / 100) * 5).toFixed(1)} ★
+          </p>
           <p className="mt-1 text-[12px] text-[var(--text-faint)]">
-            Based on {ratings.length} hire rating{ratings.length === 1 ? "" : "s"}
+            {trustPct}% trust · {ratings.length + (approvedCount || 0)} total reviews
           </p>
         </div>
       </div>

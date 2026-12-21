@@ -39,11 +39,15 @@ export default function FlowFinalTestPage() {
   const router = useRouter();
 
   const [flow, setFlow] = useState<Flow | null>(null);
+  const [allFlows, setAllFlows] = useState<Flow[]>([]);
   const [rawMcqs, setRawMcqs] = useState<FlowMcqRow[]>([]);
   const [gateMcqs, setGateMcqs] = useState<FlowMcqRow[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [mcqPassed, setMcqPassed] = useState(false);
   const [mcqScore, setMcqScore] = useState<number | null>(null);
+  const [weakQuestions, setWeakQuestions] = useState<string[]>([]);
+  const [timeTakenSec, setTimeTakenSec] = useState<number | null>(null);
+  const [startDurationSec, setStartDurationSec] = useState(600);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -55,16 +59,23 @@ export default function FlowFinalTestPage() {
   const [exitModalOpen, setExitModalOpen] = useState(false);
 
   const initAttempt = (questions: FlowMcqRow[]) => {
-    const shuffled = shuffleArray(questions).map((q) => ({
-      ...q,
-      options_json: shuffleArray(q.options_json || []),
-    }));
-    setGateMcqs(shuffled);
+    // Enforce max 30 questions on final exam
+    const capped = shuffleArray(questions)
+      .slice(0, 30)
+      .map((q) => ({
+        ...q,
+        options_json: shuffleArray(q.options_json || []),
+      }));
+    const dur = Math.max(180, capped.length * 90);
+    setGateMcqs(capped);
     setAnswers({});
+    setWeakQuestions([]);
+    setTimeTakenSec(null);
     setTimedOut(false);
     setFeedback(null);
     setAttemptActive(true);
-    setSecondsLeft(Math.max(180, shuffled.length * 90));
+    setStartDurationSec(dur);
+    setSecondsLeft(dur);
   };
 
   useEffect(() => {
@@ -74,7 +85,7 @@ export default function FlowFinalTestPage() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      const [{ data: f }, { data: q }, { data: enr }] = await Promise.all([
+      const [{ data: f }, { data: q }, { data: enr }, { data: allPublished }] = await Promise.all([
         supabase.from("flows").select("*").eq("id", flowId).single(),
         supabase.from("flow_mcqs").select("*").eq("flow_id", flowId).is("step_id", null),
         user
@@ -85,10 +96,12 @@ export default function FlowFinalTestPage() {
               .eq("flow_id", flowId)
               .maybeSingle()
           : Promise.resolve({ data: null }),
+        supabase.from("flows").select("*").eq("status", "published"),
       ]);
 
       const qs = (q as FlowMcqRow[]) || [];
       setFlow(f as Flow | null);
+      setAllFlows((allPublished as Flow[]) || []);
       setRawMcqs(qs);
       initAttempt(qs);
       setMcqPassed(Boolean(enr?.mcq_passed));
@@ -139,11 +152,16 @@ export default function FlowFinalTestPage() {
     setFeedback(null);
 
     let correct = 0;
+    const missed: string[] = [];
     for (const q of gateMcqs) {
       if (answers[q.id] === q.correct_answer) correct += 1;
+      else missed.push(q.question);
     }
     const pct = gateMcqs.length > 0 ? Math.round((correct / gateMcqs.length) * 100) : 100;
     const passed = pct >= (flow.pass_threshold || 80);
+    const elapsed = Math.max(1, startDurationSec - secondsLeft);
+    setWeakQuestions(missed);
+    setTimeTakenSec(elapsed);
 
     const supabase = createClient();
     const {
@@ -331,6 +349,50 @@ export default function FlowFinalTestPage() {
               <RotateCcw className="h-3.5 w-3.5" /> Retake Exam
             </button>
           </div>
+
+          {/* SINGLE LOCATION FOR "What to Learn Next" — Adaptive on Score + Weak Points + Time Taken */}
+          {(() => {
+            const nextCandidates = allFlows.filter(
+              (f) =>
+                f.id !== flow.id &&
+                ((flow.next_flow_ids || []).includes(f.id) ||
+                  (f.prerequisite_flow_ids || []).includes(flow.id) ||
+                  (f.track === flow.track && (f.level_tier ?? 1) >= (flow.level_tier ?? 1)))
+            );
+            const recommended = nextCandidates[0] || allFlows.find((f) => f.id !== flow.id);
+            if (!recommended) return null;
+            const minsTaken = timeTakenSec ? `${Math.floor(timeTakenSec / 60)}m ${timeTakenSec % 60}s` : "Recorded";
+            return (
+              <div className="mt-4 rounded-[10px] border border-[var(--accent)]/40 bg-[var(--accent)]/10 p-4">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)]">
+                  What to Learn Next (Adaptive Recommendation)
+                </p>
+                <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+                  Based on your <strong className="text-[var(--text)]">{mcqScore}%</strong> score,{" "}
+                  <strong className="text-[var(--text)]">{weakQuestions.length}</strong> weak spot(s), and{" "}
+                  <strong className="text-[var(--text)]">{minsTaken}</strong> completion time:
+                </p>
+                {weakQuestions.length > 0 && (
+                  <p className="mt-1 text-[11px] text-[var(--text-faint)]">
+                    Review area: {weakQuestions[0].slice(0, 90)}
+                    {weakQuestions[0].length > 90 ? "…" : ""}
+                  </p>
+                )}
+                <Link
+                  href={`/candidate/flows/${recommended.id}`}
+                  className="mt-3 flex items-center justify-between rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-3 transition hover:border-[var(--accent)]"
+                >
+                  <div>
+                    <p className="text-[13px] font-semibold">{recommended.title}</p>
+                    <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                      {recommended.badge_name} · {(recommended.level_tier ?? 1) >= 2 ? "Build Path" : "Learn Path"}
+                    </p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-[var(--accent)]" />
+                </Link>
+              </div>
+            );
+          })()}
         </section>
       )}
 

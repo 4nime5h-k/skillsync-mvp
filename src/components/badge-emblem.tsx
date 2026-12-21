@@ -9,6 +9,7 @@ interface BadgeEmblemProps {
   issuerName?: string;
   awardedAt?: string;
   recipientName?: string;
+  isPaid?: boolean;
   compact?: boolean;
 }
 
@@ -241,12 +242,17 @@ export function BadgeEmblem({
   issuerName = "Expert Validator",
   awardedAt,
   recipientName,
+  isPaid = false,
   compact = false,
 }: BadgeEmblemProps) {
   const [certOpen, setCertOpen] = useState(false);
   const theme = getDomainTheme(badgeName);
   const safeId = `${hashBadgeName(badgeName)}-${compact ? "c" : "f"}`;
   const gradId = `bg-${safeId}`;
+  const expiryDate =
+    isPaid && awardedAt
+      ? new Date(new Date(awardedAt).setFullYear(new Date(awardedAt).getFullYear() + 2)).toLocaleDateString()
+      : null;
 
   if (compact) {
     return (
@@ -321,24 +327,25 @@ export function BadgeEmblem({
         </div>
       </button>
 
-      {/* Printable Certificate Modal */}
+      {/* Print-Ready Certificate Modal */}
       {certOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px] print:static print:bg-white print:p-0"
           onClick={() => setCertOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-7 shadow-2xl"
+            id="skillsync-certificate-print"
+            className="w-full max-w-lg rounded-[14px] border-2 border-[var(--border-strong)] bg-[var(--surface-elevated)] p-7 shadow-2xl print:max-w-none print:rounded-none print:border-4 print:border-black print:bg-white print:text-black print:shadow-none"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
-              <span className="font-mono text-[11px] uppercase tracking-widest text-[var(--text-faint)]">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3 print:border-black/20">
+              <span className="font-mono text-[11px] uppercase tracking-widest text-[var(--text-faint)] print:text-black/60">
                 SkillSync Verified Credential
               </span>
               <button
                 type="button"
                 onClick={() => setCertOpen(false)}
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] print:hidden"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -365,7 +372,7 @@ export function BadgeEmblem({
               </p>
               <h2 className="mt-1 text-[22px] font-semibold">{badgeName}</h2>
               {flowTitle && (
-                <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+                <p className="mt-1 text-[13px] text-[var(--text-secondary)] print:text-black/80">
                   Completed Flow: {flowTitle}
                 </p>
               )}
@@ -374,13 +381,18 @@ export function BadgeEmblem({
                   Awarded to <strong className="font-semibold">{recipientName}</strong>
                 </p>
               )}
-              <p className="mt-2 font-mono text-[11px] text-[var(--text-muted)]">
+              <p className="mt-2 font-mono text-[11px] text-[var(--text-muted)] print:text-black/70">
                 Verified by {issuerName}
                 {awardedAt ? ` on ${new Date(awardedAt).toLocaleDateString()}` : ""}
               </p>
+              {isPaid && (
+                <p className="mt-3 inline-block rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-1 font-mono text-[11px] text-[#F59E0B] print:border-black/30 print:text-black">
+                  Valid for 2 years{expiryDate ? ` (until ${expiryDate})` : ""} — retake exam to renew
+                </p>
+              )}
             </div>
 
-            <div className="mt-6 flex justify-end gap-2 border-t border-[var(--border)] pt-4">
+            <div className="mt-6 flex justify-end gap-2 border-t border-[var(--border)] pt-4 print:hidden">
               <button
                 type="button"
                 onClick={() => window.print()}

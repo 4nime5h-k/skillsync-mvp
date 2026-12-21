@@ -189,8 +189,8 @@ export default async function CandidateCreditsPage() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {[
             ["Module Quiz", "+1 Credit", "Pass each module check inside a Flow"],
+            ["Overall Free Flow", "0 Credits", "Verified Badge issued on completion"],
             ["80% Final Gate", "+25 Credits", "Unlock project submission"],
-            ["Expert Verification", "+100 Credits", "Project approved + badge issued"],
             ["Open Projects", "+60 to +150", "Credited once verified by Expert"],
             ["Paid Flow Discount", "10 Cr = $1 off", "Use earned credits on paid flows"],
           ].map(([title, pts, desc]) => (

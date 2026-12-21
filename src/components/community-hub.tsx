@@ -789,22 +789,27 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                       </span>
                       <span>•</span>
                       <span>Posted by</span>
-                      {author && (
-                        <Link
-                          href={`/u/${author.username}`}
-                          target="_blank"
-                          className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)] hover:underline"
-                        >
-                          <UserAvatar
-                            avatarId={author.avatar_id}
-                            name={author.full_name}
-                            username={author.username}
-                            sizeClass="h-5 w-5"
-                            textClass="text-[8px]"
-                          />
-                          u/{author.username}
-                        </Link>
-                      )}
+                      {author &&
+                        (author.role === "recruiter" ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
+                            Hiring Partner
+                          </span>
+                        ) : (
+                          <Link
+                            href={`/u/${author.username}`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)] hover:underline"
+                          >
+                            <UserAvatar
+                              avatarId={author.avatar_id}
+                              name={author.full_name}
+                              username={author.username}
+                              sizeClass="h-5 w-5"
+                              textClass="text-[8px]"
+                            />
+                            u/{author.username}
+                          </Link>
+                        ))}
                       {author && (
                         <span
                           className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${

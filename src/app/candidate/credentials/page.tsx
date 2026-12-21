@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ExternalLink, Sparkles } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { BadgeEmblem } from "@/components/badge-emblem";
@@ -10,28 +10,9 @@ export default async function CandidateCredentialsPage() {
 
   const { data: badges } = await supabase
     .from("verified_badges")
-    .select("id, flow_id, badge_name, awarded_at, flows(title, next_flow_ids), profiles:issuer_id(full_name, username)")
+    .select("id, flow_id, badge_name, awarded_at, flows(title, is_paid), profiles:issuer_id(full_name, username)")
     .eq("user_id", profile.id)
     .order("awarded_at", { ascending: false });
-
-  const earnedFlowIds = new Set((badges || []).map((b) => String(b.flow_id)));
-  const recommendedNextIds = Array.from(
-    new Set(
-      (badges || []).flatMap((b: Record<string, unknown>) => {
-        const flw = b.flows as { next_flow_ids?: string[] } | null;
-        return flw?.next_flow_ids || [];
-      })
-    )
-  ).filter((id) => !earnedFlowIds.has(id));
-
-  const { data: nextFlows } =
-    recommendedNextIds.length > 0
-      ? await supabase
-          .from("flows")
-          .select("id, title, badge_name, level_tier, is_expert_designed")
-          .in("id", recommendedNextIds)
-          .eq("status", "published")
-      : { data: [] };
 
   return (
     <div className="space-y-6">
@@ -39,7 +20,7 @@ export default async function CandidateCredentialsPage() {
         <div>
           <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Credentials</h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            Verified Badges issued by Expert Validators after reviewing your build &amp; explanation.
+            Verified Badges issued by Expert Validators. Click any credential to inspect or print your certificate.
           </p>
         </div>
         <Link
@@ -56,9 +37,9 @@ export default async function CandidateCredentialsPage() {
           No Verified Badges yet. Complete a flow and pass Expert Validation to earn your first badge.
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid items-start gap-3 sm:grid-cols-2">
           {badges.map((b: Record<string, unknown>) => {
-            const flw = b.flows as { title?: string } | null;
+            const flw = b.flows as { title?: string; is_paid?: boolean } | null;
             const issuer = b.profiles as { full_name?: string; username?: string } | null;
             return (
               <BadgeEmblem
@@ -68,48 +49,11 @@ export default async function CandidateCredentialsPage() {
                 issuerName={issuer?.full_name || issuer?.username || "Expert Validator"}
                 awardedAt={String(b.awarded_at)}
                 recipientName={profile.full_name || profile.username}
+                isPaid={Boolean(flw?.is_paid)}
               />
             );
           })}
         </div>
-      )}
-
-      {nextFlows && nextFlows.length > 0 && (
-        <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[var(--accent)]" />
-            <h2 className="text-[15px] font-medium">What to Learn Next</h2>
-          </div>
-          <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-            Level 2 &amp; follow-up flows unlocked by your verified credentials.
-          </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {nextFlows.map((nf) => (
-              <Link
-                key={nf.id}
-                href={`/candidate/flows/${nf.id}`}
-                className={`flex items-center justify-between rounded-[8px] border bg-[var(--bg)] p-4 transition hover:border-[var(--border-strong)] ${
-                  nf.is_expert_designed ? "border-[#D946EF]/45" : "border-[var(--border)]"
-                }`}
-              >
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[13px] font-medium">{nf.title}</span>
-                    {nf.is_expert_designed && (
-                      <span className="rounded-full bg-[#D946EF]/15 px-2 py-0.5 text-[10px] font-medium text-[#D946EF]">
-                        Expert Designed
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                    Level {nf.level_tier ?? 1} · {nf.badge_name}
-                  </p>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              </Link>
-            ))}
-          </div>
-        </section>
       )}
     </div>
   );

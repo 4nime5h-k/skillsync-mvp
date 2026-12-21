@@ -88,7 +88,7 @@ const ICONS: Record<NavIconName, React.ComponentType<{ className?: string }>> = 
 const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   candidate: [
     { label: "Home", href: "/candidate", icon: "home", section: "Learn" },
-    { label: "My Flows", href: "/candidate/flows", icon: "flows", section: "Learn" },
+    { label: "My Flow", href: "/candidate/flows", icon: "flows", section: "Learn" },
     { label: "Browse Flows", href: "/candidate/browse", icon: "browse", section: "Learn" },
     { label: "Projects", href: "/candidate/projects", icon: "projects", section: "Build & Earn" },
     { label: "Open Projects", href: "/candidate/open-projects", icon: "openProjects", section: "Build & Earn" },

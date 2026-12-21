@@ -691,7 +691,10 @@ export default function FlowWorkspacePage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                {flow.is_paid ? "Paid Cert: 2-Yr Validity" : "Module Validity: 180 Days"}
+              </span>
               <Link
                 href={`/candidate/flows/${flow.id}/test`}
                 className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)]"
@@ -711,8 +714,8 @@ export default function FlowWorkspacePage() {
         </>
       )}
 
-      {/* What to Learn Next Recommendations */}
-      {nextFlows.length > 0 && (
+      {/* What to Learn Next — Shown ONLY after completing all modules + passing final exam */}
+      {(steps.length === 0 || completedIds.size >= steps.length) && mcqPassed && nextFlows.length > 0 && (
         <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[var(--accent)]" />

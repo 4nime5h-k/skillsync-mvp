@@ -147,14 +147,7 @@ export default function ExpertReviewsPage() {
         .eq("user_id", selected.user_id)
         .eq("flow_id", selected.flow_id);
 
-      await awardCreditsAndStreak(
-        supabase,
-        selected.user_id,
-        100,
-        `Verified Badge Earned: ${selected.flows.badge_name}`,
-        "verification"
-      );
-
+      // Free flows award 1 credit per completed module and 0 credits for overall completion.
       await supabase.from("notifications").insert({
         user_id: selected.user_id,
         title: `Badge Earned: ${selected.flows.badge_name}`,

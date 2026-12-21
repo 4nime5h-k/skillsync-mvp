@@ -235,7 +235,7 @@ export default async function CandidateHomePage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
           <p className="text-[12px] font-medium text-[var(--text-muted)]">Active Flows</p>
-          <p className="mt-2 font-mono text-[24px] font-semibold">{flowSummaries.length} / 3</p>
+          <p className="mt-2 font-mono text-[24px] font-semibold">{flowSummaries.length} / 6</p>
           <p className="mt-1 text-[12px] text-[var(--text-faint)]">Focused slot cap</p>
         </div>
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
@@ -400,9 +400,9 @@ export default async function CandidateHomePage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-medium">Active Flows ({flowSummaries.length}/3)</h2>
+            <h2 className="text-[15px] font-medium">My Flow ({flowSummaries.length}/6)</h2>
             <Link href="/candidate/flows" className="text-[12px] text-[var(--accent)] hover:underline">
-              Manage flows
+              Manage flow
             </Link>
           </div>
 
@@ -493,46 +493,6 @@ export default async function CandidateHomePage() {
           ))}
         </div>
       </div>
-
-      {recommendedNextFlows && recommendedNextFlows.length > 0 && (
-        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[var(--accent)]" />
-              <h2 className="text-[15px] font-medium">What to Learn Next</h2>
-            </div>
-            <Link href="/candidate/browse" className="text-[12px] text-[var(--accent)] hover:underline">
-              Browse all flows →
-            </Link>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {recommendedNextFlows.map((nf) => (
-              <Link
-                key={nf.id}
-                href={`/candidate/flows/${nf.id}`}
-                className={`flex items-center justify-between rounded-[8px] border bg-[var(--bg)] p-3.5 transition hover:border-[var(--border-strong)] ${
-                  nf.is_expert_designed ? "border-[#D946EF]/45" : "border-[var(--border)]"
-                }`}
-              >
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[13px] font-medium">{nf.title}</span>
-                    {nf.is_expert_designed && (
-                      <span className="rounded-full bg-[#D946EF]/15 px-2 py-0.5 text-[10px] font-medium text-[#D946EF]">
-                        Expert Designed
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                    Level {nf.level_tier ?? 1} · {nf.badge_name}
-                  </p>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

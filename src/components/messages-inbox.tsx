@@ -118,8 +118,13 @@ export function MessagesInbox() {
     if (!user) return;
     setMeId(user.id);
 
-    const [{ data: users }, { data: msgs }] = await Promise.all([
-      supabase.from("profiles").select("*").neq("id", user.id).order("full_name"),
+    const [{ data: myProf }, { data: users }, { data: msgs }] = await Promise.all([
+      supabase.from("profiles").select("role").eq("id", user.id).single(),
+      supabase
+        .from("profiles")
+        .select("id, role, full_name, username, avatar_id")
+        .neq("id", user.id)
+        .order("full_name"),
       supabase
         .from("messages")
         .select("*")
@@ -127,7 +132,12 @@ export function MessagesInbox() {
         .order("created_at", { ascending: true }),
     ]);
 
-    const userList = (users as Profile[]) || [];
+    const viewerIsRecruiter = myProf?.role === "recruiter";
+    const userList = ((users as Profile[]) || []).map((u) =>
+      !viewerIsRecruiter && u.role === "recruiter"
+        ? { ...u, full_name: "Hiring Partner", username: "hiring_partner", avatar_id: "avatar-3" }
+        : u
+    );
     const msgList = (msgs as MessageRow[]) || [];
     setContacts(userList);
     setMessages(msgList);

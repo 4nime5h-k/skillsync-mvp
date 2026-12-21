@@ -27,6 +27,7 @@ import {
   CustomSectionItem,
   ExternalCertItem,
   Profile,
+  TRACK_OPTIONS,
 } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { UserAvatar } from "@/components/user-avatar";
@@ -90,6 +91,7 @@ export default function CandidateProfilePage() {
   const [location, setLocation] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
   const [bio, setBio] = useState("");
+  const [targetTrack, setTargetTrack] = useState("");
   const [avatarId, setAvatarId] = useState("avatar-1");
   const [proofUrl, setProofUrl] = useState("");
   const [linkedinUrl, setLinkedinUrl] = useState("");
@@ -153,6 +155,7 @@ export default function CandidateProfilePage() {
       setLocation(prof.location || "");
       setBannerUrl(prof.banner_url || "");
       setBio(prof.bio || "");
+      setTargetTrack(prof.target_track || "");
       setAvatarId(prof.avatar_id || "avatar-1");
       setProofUrl(prof.proof_url || "");
       setLinkedinUrl(prof.linkedin_url || "");
@@ -194,6 +197,7 @@ export default function CandidateProfilePage() {
         location: location.trim(),
         banner_url: bannerUrl.trim(),
         bio: bio.trim(),
+        target_track: targetTrack || null,
         avatar_id: avatarId,
         proof_url: proofUrl.trim(),
         linkedin_url: linkedinUrl.trim(),
@@ -713,6 +717,22 @@ export default function CandidateProfilePage() {
                     className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium">Primary Domain (Tailors Browse Feed)</label>
+                <select
+                  value={targetTrack}
+                  onChange={(e) => setTargetTrack(e.target.value)}
+                  className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px] outline-none"
+                >
+                  <option value="">All Domains</option>
+                  {TRACK_OPTIONS.map((t) => (
+                    <option key={t.id} value={t.title}>
+                      {t.title}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
