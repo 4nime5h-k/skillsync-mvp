@@ -65,6 +65,7 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
   const [location, setLocation] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
+  const [bannerError, setBannerError] = useState(false);
   const [bio, setBio] = useState("");
   const [avatarId, setAvatarId] = useState(role === "expert" ? "avatar-5" : "avatar-3");
   const [proofUrl, setProofUrl] = useState("");
@@ -262,17 +263,30 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
 
       {/* Hero Banner & Identity Card */}
       <section className={`overflow-hidden rounded-[12px] border bg-[var(--surface)] ${accentBorder}`}>
-        <div className="relative h-36 w-full border-b border-[var(--border)] bg-[var(--surface-elevated)]">
-          {profile.banner_url ? (
+        <div className="relative h-36 w-full overflow-hidden border-b border-[var(--border)] bg-[var(--surface-elevated)]">
+          {profile.banner_url && !bannerError && !profile.banner_url.startsWith("preset:") ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={profile.banner_url} alt="Profile banner" className="h-full w-full object-cover" />
+            <img
+              src={profile.banner_url}
+              alt="Profile banner"
+              onError={() => setBannerError(true)}
+              className="h-full w-full object-cover"
+            />
           ) : (
             <div
-              className={`h-full w-full ${
-                isExpert
-                  ? "bg-[radial-gradient(circle_at_top_right,rgba(217,70,239,0.22),transparent_60%)]"
-                  : "bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.22),transparent_60%)]"
-              }`}
+              className="h-full w-full"
+              style={{
+                background:
+                  profile.banner_url === "preset:cyber"
+                    ? "linear-gradient(135deg, rgba(56,189,248,0.28) 0%, rgba(94,106,210,0.28) 100%)"
+                    : profile.banner_url === "preset:emerald"
+                    ? "linear-gradient(135deg, rgba(39,166,68,0.28) 0%, rgba(16,185,129,0.22) 100%)"
+                    : profile.banner_url === "preset:sunset"
+                    ? "linear-gradient(135deg, rgba(217,70,239,0.28) 0%, rgba(245,158,11,0.24) 100%)"
+                    : isExpert
+                    ? "radial-gradient(circle at top right, rgba(217,70,239,0.24), transparent 60%)"
+                    : "radial-gradient(circle at top right, rgba(245,158,11,0.24), transparent 60%)",
+              }}
             />
           )}
         </div>
@@ -734,14 +748,62 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
               </div>
 
               <div>
-                <label className="mb-1 block text-[12px] font-medium">Banner Image URL</label>
-                <input
-                  type="url"
-                  value={bannerUrl}
-                  onChange={(e) => setBannerUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
-                  className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
-                />
+                <label className="mb-1 block text-[12px] font-medium">Banner Image (Upload, Preset, or Direct URL)</label>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={bannerUrl}
+                    onChange={(e) => {
+                      setBannerUrl(e.target.value);
+                      setBannerError(false);
+                    }}
+                    placeholder="https://images.unsplash.com/... or upload"
+                    className="h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  />
+                  <label className="inline-flex h-9 cursor-pointer items-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]">
+                    Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (!f || f.size > 1.5 * 1024 * 1024) return;
+                        const r = new FileReader();
+                        r.onload = () => {
+                          if (typeof r.result === "string") {
+                            setBannerUrl(r.result);
+                            setBannerError(false);
+                          }
+                        };
+                        r.readAsDataURL(f);
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {[
+                    ["preset:cyber", "Cyber Grid"],
+                    ["preset:emerald", "Emerald"],
+                    ["preset:sunset", "Sunset"],
+                  ].map(([val, lbl]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => {
+                        setBannerUrl(val);
+                        setBannerError(false);
+                      }}
+                      className={`rounded-[5px] border px-2 py-0.5 text-[11px] ${
+                        bannerUrl === val
+                          ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                          : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div>

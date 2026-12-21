@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Edit3, Plus, Trash2, X } from "lucide-react";
+import { Edit3, Plus, Search, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Flow, SkillLevel, SubmissionLinkType, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { FlowCard } from "@/components/flow-card";
+import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 
 interface StepDraft {
   title: string;
@@ -48,6 +49,9 @@ export default function ExpertFlowsPage() {
   ]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTag, setSelectedTag] = useState("All");
+  const [tierFilter, setTierFilter] = useState(0);
 
   const load = async () => {
     const supabase = createClient();
@@ -238,74 +242,127 @@ export default function ExpertFlowsPage() {
 
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading flows...</p>;
 
+  const allTags = ["All", ...Array.from(new Set(flows.flatMap((f) => f.required_tags || [])))];
+  const q = searchQuery.trim().toLowerCase();
+  const visibleFlows = flows.filter((f) => {
+    if (tierFilter !== 0 && (f.level_tier ?? 1) !== tierFilter) return false;
+    if (selectedTag !== "All" && !(f.required_tags || []).includes(selectedTag)) return false;
+    if (
+      q &&
+      !f.title.toLowerCase().includes(q) &&
+      !f.description.toLowerCase().includes(q) &&
+      !(f.required_tags || []).some((t) => t.toLowerCase().includes(q))
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Flow Builder</h1>
+          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
+            Flow Builder ({visibleFlows.length})
+          </h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
             Curate free external resources, 80% practical MCQs, and required skill tags.
           </p>
         </div>
 
-        <Link
-          href="/expert/flows/new"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
-        >
-          <Plus className="h-3.5 w-3.5" /> Create Flow
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search flows or tags..."
+              className="h-8 w-48 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
+            />
+          </div>
+          <select
+            value={tierFilter}
+            onChange={(e) => setTierFilter(Number(e.target.value))}
+            className="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] outline-none"
+          >
+            <option value={0}>All Tiers</option>
+            <option value={1}>Beginner</option>
+            <option value={2}>Intermediate</option>
+            <option value={3}>Advanced</option>
+          </select>
+          <Link
+            href="/expert/flows/new"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+          >
+            <Plus className="h-3.5 w-3.5" /> Create Flow
+          </Link>
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {flows.map((flow) => (
-          <FlowCard
-            key={flow.id}
-            flow={flow}
-            footer={
-              <div className="space-y-2">
-                <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span
-                    className={`rounded-full px-2 py-0.5 uppercase ${
-                      flow.status === "published"
-                        ? "bg-[#27A644]/15 text-[#27A644]"
-                        : "bg-[#F0BF00]/15 text-[#F0BF00]"
-                    }`}
-                  >
-                    {flow.status}
-                  </span>
-                  <span className="text-[var(--text-faint)]">Gate {flow.pass_threshold}%</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => toggleStatus(flow)}
-                    className="h-8 flex-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
-                  >
-                    {flow.status === "published" ? "Draft" : "Publish"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEdit(flow)}
-                    className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
-                  >
-                    <Edit3 className="h-3 w-3" /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteFlow(flow)}
-                    title="Remove flow"
-                    className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-            }
-          />
-        ))}
-      </div>
+      <CollapsibleTagRow
+        tags={allTags}
+        initialCount={7}
+        selectedTag={selectedTag}
+        onSelect={setSelectedTag}
+      />
+
+      <CollapsibleListSection
+        items={visibleFlows}
+        limit={6}
+        renderItems={(items) => (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((flow) => (
+              <FlowCard
+                key={flow.id}
+                flow={flow}
+                footer={
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between font-mono text-[11px]">
+                      <span
+                        className={`rounded-full px-2 py-0.5 uppercase ${
+                          flow.status === "published"
+                            ? "bg-[#27A644]/15 text-[#27A644]"
+                            : "bg-[#F0BF00]/15 text-[#F0BF00]"
+                        }`}
+                      >
+                        {flow.status}
+                      </span>
+                      <span className="text-[var(--text-faint)]">Gate {flow.pass_threshold}%</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleStatus(flow)}
+                        className="h-8 flex-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+                      >
+                        {flow.status === "published" ? "Draft" : "Publish"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(flow)}
+                        className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                      >
+                        <Edit3 className="h-3 w-3" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteFlow(flow)}
+                        title="Remove flow"
+                        className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                }
+              />
+            ))}
+          </div>
+        )}
+      />
 
       {/* Flow Editor Slide-Over Drawer */}
       {drawerOpen && (

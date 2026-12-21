@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { OpenProject } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { OpenProjectCard } from "@/components/open-project-card";
+import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 
 interface OpenSub {
   id: string;
@@ -194,63 +195,61 @@ export default function OpenProjectsPage() {
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 font-mono text-[11px] text-[var(--text-faint)]">Sort by interest:</span>
-        {["All", ...allTags].map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setSelectedTag(t)}
-            className={`rounded-[5px] border px-2 py-0.5 font-mono text-[11px] transition ${
-              selectedTag === t
-                ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
-                : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
-            }`}
-          >
-            {t}
-          </button>
-        ))}
+        <CollapsibleTagRow
+          tags={["All", ...allTags]}
+          initialCount={7}
+          selectedTag={selectedTag}
+          onSelect={setSelectedTag}
+        />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {visible.map((p) => {
-          const sub = submissions.find((s) => s.project_id === p.id);
-          return (
-            <OpenProjectCard
-              key={p.id}
-              project={p}
-              footer={
-                <div className="flex items-center justify-between gap-2">
-                  {sub ? (
-                    sub.status === "approved" ? (
-                      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#27A644]">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Verified (+{sub.credits_awarded} cr)
-                      </span>
-                    ) : sub.status === "rejected" ? (
-                      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#EB5757]">
-                        Needs Revision
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#F59E0B]">
-                        <Clock className="h-3.5 w-3.5" /> Pending Verification
-                      </span>
-                    )
-                  ) : (
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-faint)]">
-                      <Layers className="h-3 w-3" /> Self-selected
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openDrawer(p)}
-                    className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
-                  >
-                    {sub ? "Update" : "Build & Claim"}
-                  </button>
-                </div>
-              }
-            />
-          );
-        })}
-      </div>
+      <CollapsibleListSection
+        items={visible}
+        limit={6}
+        renderItems={(items) => (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((p) => {
+              const sub = submissions.find((s) => s.project_id === p.id);
+              return (
+                <OpenProjectCard
+                  key={p.id}
+                  project={p}
+                  footer={
+                    <div className="flex items-center justify-between gap-2">
+                      {sub ? (
+                        sub.status === "approved" ? (
+                          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#27A644]">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Verified (+{sub.credits_awarded} cr)
+                          </span>
+                        ) : sub.status === "rejected" ? (
+                          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#EB5757]">
+                            Needs Revision
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#F59E0B]">
+                            <Clock className="h-3.5 w-3.5" /> Pending Verification
+                          </span>
+                        )
+                      ) : (
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-faint)]">
+                          <Layers className="h-3 w-3" /> Self-selected
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openDrawer(p)}
+                        className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+                      >
+                        {sub ? "Update" : "Build & Claim"}
+                      </button>
+                    </div>
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+      />
 
       {/* Submission Slide-Over Drawer */}
       {selectedProject && (

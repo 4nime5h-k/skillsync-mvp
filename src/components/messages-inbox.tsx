@@ -341,15 +341,8 @@ export function MessagesInbox() {
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading messages...</p>;
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Messages</h1>
-        <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-          Recent conversations appear at the top. Share text, emojis, images, files, and voice notes across all roles.
-        </p>
-      </div>
-
-      <div className="grid h-[580px] overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface)] md:grid-cols-[290px_1fr]">
+    <div className="flex h-[calc(100vh-8.5rem)] min-h-[540px] flex-col">
+      <div className="grid min-h-0 flex-1 overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface)] md:grid-cols-[310px_1fr]">
         {/* Left Pane: Recent-First WhatsApp-Style Chat List */}
         <aside className="flex min-h-0 flex-col border-b border-[var(--border)] bg-[var(--bg)] md:border-b-0 md:border-r">
           <div className="border-b border-[var(--border)] p-2.5">

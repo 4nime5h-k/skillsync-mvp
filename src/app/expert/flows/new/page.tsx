@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Lock, Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Flow, SkillLevel, SubmissionLinkType, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
@@ -27,6 +27,37 @@ export default function ExpertNewFlowWizardPage() {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pubCount, setPubCount] = useState(0);
+  const [revCount, setRevCount] = useState(0);
+
+  useEffect(() => {
+    const checkPop = async () => {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const [{ count: fCnt }, { count: rCnt }] = await Promise.all([
+        supabase
+          .from("flows")
+          .select("id", { count: "exact", head: true })
+          .eq("author_id", user.id)
+          .eq("status", "published"),
+        supabase
+          .from("submissions")
+          .select("id", { count: "exact", head: true })
+          .eq("reviewer_id", user.id)
+          .eq("status", "approved"),
+      ]);
+      setPubCount(fCnt || 0);
+      setRevCount(rCnt || 0);
+    };
+    queueMicrotask(() => {
+      void checkPop();
+    });
+  }, []);
+
+  const paidUnlocked = pubCount >= 2 && revCount >= 3;
 
   // Step 1: Basics & Tags
   const [title, setTitle] = useState("");
@@ -306,12 +337,23 @@ export default function ExpertNewFlowWizardPage() {
                 <label className="mb-1 block text-[12px] font-medium">Pricing</label>
                 <select
                   value={isPaid ? "paid" : "free"}
-                  onChange={(e) => setIsPaid(e.target.value === "paid")}
+                  onChange={(e) => {
+                    if (e.target.value === "paid" && !paidUnlocked) return;
+                    setIsPaid(e.target.value === "paid");
+                  }}
                   className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px]"
                 >
                   <option value="free">Free</option>
-                  <option value="paid">Paid</option>
+                  <option value="paid" disabled={!paidUnlocked}>
+                    {paidUnlocked ? "Paid" : "Paid (Locked)"}
+                  </option>
                 </select>
+                {!paidUnlocked && (
+                  <p className="mt-1 flex items-center gap-1 text-[10px] text-[#F59E0B]">
+                    <Lock className="h-3 w-3 shrink-0" />
+                    Unlocks at 2 published flows ({pubCount}/2) &amp; 3 approved reviews ({revCount}/3)
+                  </p>
+                )}
               </div>
               {isPaid && (
                 <div>

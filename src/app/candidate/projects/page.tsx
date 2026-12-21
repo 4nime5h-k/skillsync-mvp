@@ -7,6 +7,8 @@ import { AlertCircle, CheckCircle2, Edit3, ExternalLink, Lock, Trash2 } from "lu
 import { createClient } from "@/lib/supabase/client";
 import { validateSubmissionGate } from "@/lib/matching";
 import { TagPicker } from "@/components/tag-picker";
+import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
+import { ExpandableText } from "@/components/expandable-text";
 import { Flow } from "@/lib/types";
 
 interface EnrollmentWithFlow {
@@ -339,79 +341,104 @@ function ProjectsInner() {
         </button>
       </form>
 
-      {/* Submissions List */}
+      {/* Submissions Card Grid */}
       <div className="space-y-3">
         <h2 className="text-[15px] font-medium">My Submissions ({submissions.length})</h2>
-        {submissions.map((sub) => (
-          <div
-            key={sub.id}
-            className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase ${
-                      STATUS_STYLE[sub.status] || "bg-[var(--bg)] text-[var(--text-muted)]"
-                    }`}
+        <CollapsibleListSection
+          items={submissions}
+          limit={6}
+          renderItems={(items) => (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((sub) => {
+                const accent =
+                  sub.status === "approved"
+                    ? "#27A644"
+                    : sub.status === "rejected" || sub.status === "needs_fixes"
+                    ? "#EB5757"
+                    : "#F0BF00";
+                return (
+                  <div
+                    key={sub.id}
+                    className="flex flex-col justify-between overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface)] transition hover:border-[var(--border-strong)]"
                   >
-                    {sub.status.replace("_", " ")}
-                  </span>
-                  <span className="rounded-[5px] border border-[var(--border)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                    {sub.match_score}% Tag Match
-                  </span>
-                  {sub.is_referred && (
-                    <span className="rounded-full bg-[#5E6AD2]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#5E6AD2]">
-                      ★ Expert Referred
-                    </span>
-                  )}
-                </div>
-                <h3 className="mt-2 text-[15px] font-semibold">{sub.flows?.title}</h3>
-              </div>
+                    <div>
+                      <div
+                        className="relative flex h-11 items-center justify-between overflow-hidden border-b border-[var(--border)] px-4"
+                        style={{
+                          background: `linear-gradient(135deg, ${accent}1F 0%, transparent 72%)`,
+                        }}
+                      >
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase ${
+                            STATUS_STYLE[sub.status] || "bg-[var(--bg)] text-[var(--text-muted)]"
+                          }`}
+                        >
+                          {sub.status.replace("_", " ")}
+                        </span>
+                        <span className="rounded-[5px] border border-[var(--border)] bg-[var(--bg)]/85 px-2 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                          {sub.match_score}% Match
+                        </span>
+                      </div>
 
-              <div className="flex gap-2">
-                <a
-                  href={sub.submission_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] hover:bg-[var(--surface-hover)]"
-                >
-                  Open Link <ExternalLink className="h-3 w-3" />
-                </a>
-                {(sub.status === "changes_requested" ||
-                  sub.status === "needs_fixes" ||
-                  sub.status === "rejected") && (
-                  <button
-                    type="button"
-                    onClick={() => startEdit(sub)}
-                    className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
-                  >
-                    <Edit3 className="h-3 w-3" /> Edit &amp; Resubmit
-                  </button>
-                )}
-                {sub.status !== "approved" && (
-                  <button
-                    type="button"
-                    onClick={() => removeSubmission(sub.id)}
-                    title="Remove submission"
-                    className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
-                  >
-                    <Trash2 className="h-3 w-3" /> Remove
-                  </button>
-                )}
-              </div>
+                      <div className="space-y-2.5 p-5 pt-4">
+                        {sub.is_referred && (
+                          <span className="inline-block rounded-full bg-[#5E6AD2]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#5E6AD2]">
+                            ★ Expert Referred
+                          </span>
+                        )}
+                        <h3 className="text-[15px] font-semibold leading-snug">
+                          {sub.flows?.title}
+                        </h3>
+                        <ExpandableText text={sub.explanation} lines={2} />
+                        <CollapsibleTagRow tags={sub.tags || []} initialCount={3} />
+                        {sub.feedback && (
+                          <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-2.5 text-[11px]">
+                            <span className="font-medium text-[var(--text)]">Validator: </span>
+                            <span className="text-[var(--text-muted)]">{sub.feedback}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-5 py-3">
+                      <a
+                        href={sub.submission_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[11px] hover:bg-[var(--surface-hover)]"
+                      >
+                        Open Link <ExternalLink className="h-3 w-3" />
+                      </a>
+                      <div className="flex gap-1.5">
+                        {(sub.status === "changes_requested" ||
+                          sub.status === "needs_fixes" ||
+                          sub.status === "rejected") && (
+                          <button
+                            type="button"
+                            onClick={() => startEdit(sub)}
+                            className="inline-flex h-7 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-2.5 text-[11px] font-medium text-[var(--btn-primary-fg)]"
+                          >
+                            <Edit3 className="h-3 w-3" /> Edit
+                          </button>
+                        )}
+                        {sub.status !== "approved" && (
+                          <button
+                            type="button"
+                            onClick={() => removeSubmission(sub.id)}
+                            title="Remove submission"
+                            className="inline-flex h-7 items-center rounded-[6px] border border-[#EB5757]/30 px-2 text-[11px] text-[#EB5757] hover:bg-[#EB5757]/10"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-
-            <p className="text-[13px] text-[var(--text-muted)]">{sub.explanation}</p>
-
-            {sub.feedback && (
-              <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[12px]">
-                <span className="font-medium text-[var(--text)]">Validator Feedback: </span>
-                <span className="text-[var(--text-muted)]">{sub.feedback}</span>
-              </div>
-            )}
-          </div>
-        ))}
+          )}
+        />
       </div>
     </div>
   );

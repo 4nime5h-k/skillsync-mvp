@@ -6,6 +6,7 @@ import { Edit3, Plus, Trash2, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { TagPicker } from "@/components/tag-picker";
 import { JobCard, JobCardData } from "@/components/job-card";
+import { CollapsibleListSection } from "@/components/collapsible-list";
 
 export default function RecruiterJobsPage() {
   const [jobs, setJobs] = useState<JobCardData[]>([]);
@@ -154,55 +155,61 @@ export default function RecruiterJobsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {jobs.map((job) => {
-            const count = appCounts[job.id] || 0;
-            return (
-              <JobCard
-                key={job.id}
-                job={job}
-                footer={
-                  <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                    <Link
-                      href="/recruiter/pipeline"
-                      className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
-                    >
-                      <Users className="h-3.5 w-3.5" /> {count} applicant{count === 1 ? "" : "s"}
-                    </Link>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => toggleStatus(job)}
-                        className={`h-7 rounded-[6px] border px-2 font-mono text-[10px] font-medium ${
-                          job.status === "open"
-                            ? "border-[#27A644]/35 bg-[#27A644]/10 text-[#27A644]"
-                            : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
-                        }`}
-                      >
-                        {job.status === "open" ? "Open" : "Closed"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEdit(job)}
-                        className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2 text-[11px] hover:bg-[var(--surface-hover)]"
-                      >
-                        <Edit3 className="h-3 w-3" /> Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(job.id)}
-                        className="inline-flex h-7 items-center rounded-[6px] border border-[#EF4444]/30 px-2 text-[11px] text-[#EF4444] hover:bg-[#EF4444]/10"
-                        title="Delete job"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
-                }
-              />
-            );
-          })}
-        </div>
+        <CollapsibleListSection
+          items={jobs}
+          limit={6}
+          renderItems={(items) => (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((job) => {
+                const count = appCounts[job.id] || 0;
+                return (
+                  <JobCard
+                    key={job.id}
+                    job={job}
+                    footer={
+                      <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                        <Link
+                          href="/recruiter/pipeline"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+                        >
+                          <Users className="h-3.5 w-3.5" /> {count} applicant{count === 1 ? "" : "s"}
+                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleStatus(job)}
+                            className={`h-7 rounded-[6px] border px-2 font-mono text-[10px] font-medium ${
+                              job.status === "open"
+                                ? "border-[#27A644]/35 bg-[#27A644]/10 text-[#27A644]"
+                                : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
+                            }`}
+                          >
+                            {job.status === "open" ? "Open" : "Closed"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(job)}
+                            className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2 text-[11px] hover:bg-[var(--surface-hover)]"
+                          >
+                            <Edit3 className="h-3 w-3" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(job.id)}
+                            className="inline-flex h-7 items-center rounded-[6px] border border-[#EF4444]/30 px-2 text-[11px] text-[#EF4444] hover:bg-[#EF4444]/10"
+                            title="Delete job"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  />
+                );
+              })}
+            </div>
+          )}
+        />
       )}
 
       {/* Quick Edit Drawer */}

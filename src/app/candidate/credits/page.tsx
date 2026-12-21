@@ -1,42 +1,64 @@
 import Link from "next/link";
-import { Award, CheckCircle2, Coins, Flame, Layers, Sparkles, Trophy } from "lucide-react";
+import { Award, CheckCircle2, Coins, Flame, HelpCircle, Layers, Sparkles, Trophy } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-
-function rankTier(score: number) {
-  if (score >= 1000) return { label: "Platinum", color: "text-[#D946EF]" };
-  if (score >= 500) return { label: "Gold", color: "text-[#F0BF00]" };
-  if (score >= 200) return { label: "Silver", color: "text-[var(--text)]" };
-  return { label: "Builder", color: "text-[#10B981]" };
-}
+import { getDomainRankTier, getGlobalRankTier, RANK_FORMULA_TOOLTIP } from "@/lib/ranks";
 
 export default async function CandidateCreditsPage() {
   const { profile } = await requireRole(["candidate"]);
   const supabase = await createClient();
 
-  const [{ data: transactions }, { data: badges }] = await Promise.all([
+  const [{ data: transactions }, { data: badges }, { data: subs }] = await Promise.all([
     supabase
       .from("credit_transactions")
       .select("*")
       .eq("user_id", profile.id)
       .order("created_at", { ascending: false })
       .limit(50),
-    supabase.from("verified_badges").select("id").eq("user_id", profile.id),
+    supabase
+      .from("verified_badges")
+      .select("id, flows(track)")
+      .eq("user_id", profile.id),
+    supabase
+      .from("submissions")
+      .select("id, status, flows(track)")
+      .eq("user_id", profile.id),
   ]);
 
   const credits = profile.credits ?? 0;
   const streak = profile.streak_days ?? 0;
   const badgeCount = badges?.length ?? 0;
   const rankScore = badgeCount * 100 + credits + streak * 15;
-  const tier = rankTier(rankScore);
+  const tier = getGlobalRankTier(rankScore, badgeCount);
+  const progressPct = Math.min(100, Math.round((rankScore / 2000) * 100));
+
+  // Build domain-specific ranks
+  const domainMap: Record<string, { badges: number; submissions: number }> = {};
+  for (const b of (badges as Array<{ flows?: { track?: string } | { track?: string }[] | null }>) || []) {
+    const fl = Array.isArray(b.flows) ? b.flows[0] : b.flows;
+    const tr = fl?.track || "General";
+    domainMap[tr] = domainMap[tr] || { badges: 0, submissions: 0 };
+    domainMap[tr].badges += 1;
+  }
+  for (const s of (subs as Array<{ flows?: { track?: string } | { track?: string }[] | null }>) || []) {
+    const fl = Array.isArray(s.flows) ? s.flows[0] : s.flows;
+    const tr = fl?.track || "General";
+    domainMap[tr] = domainMap[tr] || { badges: 0, submissions: 0 };
+    domainMap[tr].submissions += 1;
+  }
+  const domainRanks = Object.entries(domainMap).map(([track, counts]) => ({
+    track,
+    ...counts,
+    ...getDomainRankTier(counts.badges, counts.submissions),
+  }));
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Credits &amp; Streaks</h1>
+          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Credits &amp; Ranks</h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            Every step check, flow gate, open project, verified badge, and community contribution increases your Credit Score and Leaderboard Rank.
+            Earn credits across modules, verified projects, and open challenges — and redeem them to discount or unlock paid flows.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -75,10 +97,10 @@ export default async function CandidateCreditsPage() {
 
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
           <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
-            <span>Rank Tier</span>
+            <span>All-Domain Rank</span>
             <Trophy className="h-4 w-4 text-[var(--accent)]" />
           </div>
-          <p className={`mt-2 text-[22px] font-semibold ${tier.color}`}>
+          <p className={`mt-2 text-[20px] font-semibold ${tier.color}`}>
             {tier.label}{" "}
             <span className="font-mono text-[12px] font-normal text-[var(--text-muted)]">
               ({rankScore} pts)
@@ -95,48 +117,81 @@ export default async function CandidateCreditsPage() {
         </div>
       </div>
 
-      {/* Rank Tier Progress Bar */}
+      {/* Global Rank Tier Progress Bar (Formula behind ? hover tooltip) */}
       <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
+          <div className="flex items-center gap-2">
             <h2 className="text-[14px] font-semibold">
-              Rank Progression — <span className={tier.color}>{tier.label}</span>
+              All-Domain Rank — <span className={tier.color}>{tier.label}</span>
             </h2>
-            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-              Rank Score = (Verified Badges × 100) + Credits + (Streak Days × 15)
-            </p>
+            <span
+              title={RANK_FORMULA_TOOLTIP}
+              className="inline-flex cursor-help items-center text-[var(--text-faint)] hover:text-[var(--text)]"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+            </span>
           </div>
           <span className="font-mono text-[12px] text-[var(--text-secondary)]">
-            {rankScore} / 1000 pts
+            {rankScore} / 2000 pts {tier.nextLabel ? `· Next: ${tier.nextLabel}` : ""}
           </span>
         </div>
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[var(--bg)]">
           <div
             className="h-2 rounded-full bg-[#10B981] transition-all"
-            style={{ width: `${Math.min(100, Math.round((rankScore / 1000) * 100))}%` }}
+            style={{ width: `${progressPct}%` }}
           />
         </div>
         <div className="mt-2 flex justify-between font-mono text-[10px] text-[var(--text-faint)]">
-          <span>Builder (0)</span>
-          <span>Silver (200)</span>
-          <span>Gold (500)</span>
-          <span>Platinum (1000+)</span>
+          <span>Bronze (0)</span>
+          <span>Silver (300)</span>
+          <span>Gold (900)</span>
+          <span>Platinum (2000+ &amp; 3+ Badges)</span>
         </div>
+      </div>
+
+      {/* Domain-Specific Ranks */}
+      <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
+        <h2 className="text-[15px] font-medium">Domain-Specific Ranks</h2>
+        <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+          Each track has its own rank progression earned through verified flow projects in that domain.
+        </p>
+        {domainRanks.length === 0 ? (
+          <p className="mt-3 text-[12px] text-[var(--text-faint)]">
+            Complete and verify flows in a domain to unlock your first Domain Rank.
+          </p>
+        ) : (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {domainRanks.map((d) => (
+              <div
+                key={d.track}
+                className="flex items-center justify-between rounded-[8px] border border-[var(--border)] bg-[var(--bg)] px-4 py-3"
+              >
+                <div>
+                  <p className="text-[13px] font-semibold">{d.track}</p>
+                  <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                    {d.badges} verified · {d.submissions} submissions
+                  </p>
+                </div>
+                <span className={`font-mono text-[12px] font-semibold ${d.color}`}>{d.tier}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* How Credits Work */}
       <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[var(--accent)]" />
-          <h2 className="text-[15px] font-medium">How Credits Are Earned</h2>
+          <h2 className="text-[15px] font-medium">How Credits Are Earned &amp; Redeemed</h2>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {[
-            ["Step 5-MCQ Check", "+10 Credits", "Pass any step quiz in a Flow"],
+            ["Module Quiz", "+1 Credit", "Pass each module check inside a Flow"],
             ["80% Final Gate", "+25 Credits", "Unlock project submission"],
             ["Expert Verification", "+100 Credits", "Project approved + badge issued"],
-            ["Open Projects", "+60 to +150", "Ship standalone challenges"],
-            ["Community Post", "+5 Credits", "Share builds or help peers"],
+            ["Open Projects", "+60 to +150", "Credited once verified by Expert"],
+            ["Paid Flow Discount", "10 Cr = $1 off", "Use earned credits on paid flows"],
           ].map(([title, pts, desc]) => (
             <div key={title} className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3.5">
               <p className="font-mono text-[12px] font-semibold text-[#10B981]">{pts}</p>
@@ -152,7 +207,7 @@ export default async function CandidateCreditsPage() {
         <h2 className="text-[15px] font-medium">Credit History</h2>
         {!transactions || transactions.length === 0 ? (
           <p className="mt-3 text-[13px] text-[var(--text-muted)]">
-            No credit transactions recorded yet. Pass a step quiz, submit an Open Project, or get verified by an Expert Validator to start earning.
+            No credit transactions recorded yet. Pass a module quiz or get a project verified by an Expert Validator to start earning.
           </p>
         ) : (
           <div className="mt-4 divide-y divide-[var(--border)]">
@@ -168,7 +223,7 @@ export default async function CandidateCreditsPage() {
                   </div>
                 </div>
                 <span className="font-mono text-[13px] font-semibold text-[#10B981]">
-                  +{tx.amount}
+                  {tx.amount >= 0 ? `+${tx.amount}` : tx.amount}
                 </span>
               </div>
             ))}

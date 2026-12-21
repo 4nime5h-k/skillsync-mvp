@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Flame,
   Hash,
+  HelpCircle,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
@@ -30,6 +31,7 @@ import { getStarterPostsForCommunities } from "@/lib/community-starter-posts";
 import { Profile, UserRole, roleLabel } from "@/lib/types";
 import { TagPicker } from "./tag-picker";
 import { ExpandableText } from "./expandable-text";
+import { getGlobalRankTier, RANK_FORMULA_TOOLTIP } from "@/lib/ranks";
 
 interface CommunityRow {
   id: string;
@@ -740,7 +742,16 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                     <h2 className="mt-2 text-[16px] font-semibold leading-snug">{post.title}</h2>
                     {post.body && <ExpandableText text={post.body} lines={3} className="mt-1.5" />}
 
-                    {post.link_url && (
+                    {post.link_url && post.link_url.startsWith("data:image/") ? (
+                      <div className="mt-2.5 overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--bg)]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={post.link_url}
+                          alt={post.title}
+                          className="max-h-80 w-full object-contain"
+                        />
+                      </div>
+                    ) : post.link_url ? (
                       <a
                         href={post.link_url}
                         target="_blank"
@@ -749,7 +760,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                       >
                         {post.link_url} <ExternalLink className="h-3 w-3" />
                       </a>
-                    )}
+                    ) : null}
 
                     {(post.tags || []).length > 0 && (
                       <div className="mt-2.5 flex flex-wrap gap-1">
@@ -910,8 +921,11 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                 <Trophy className="h-4 w-4 text-[#F0BF00]" />
                 <h2 className="text-[14px] font-semibold">Live Rankings</h2>
               </div>
-              <span className="font-mono text-[10px] text-[var(--text-faint)]">
-                Score = Badges + Cr + Streak
+              <span
+                title={RANK_FORMULA_TOOLTIP}
+                className="inline-flex cursor-help items-center text-[var(--text-faint)] hover:text-[var(--text)]"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
               </span>
             </div>
 
@@ -929,7 +943,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
 
             <div className="divide-y divide-[var(--border)]">
               {leaderboard.slice(0, 12).map((entry, idx) => {
-                const tier = getRankTier(entry.rankScore);
+                const tier = getGlobalRankTier(entry.rankScore, entry.badgesCount);
                 return (
                   <Link
                     key={entry.id}
@@ -944,7 +958,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-medium">{entry.full_name}</p>
                         <p className="flex items-center gap-2 font-mono text-[10px] text-[var(--text-muted)]">
-                          <span className={tier.cls}>{tier.label}</span>
+                          <span className={tier.color}>{tier.label}</span>
                           <span className="inline-flex items-center gap-0.5 text-[#27A644]">
                             <Award className="h-2.5 w-2.5" /> {entry.badgesCount}
                           </span>
@@ -1044,14 +1058,35 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
               </div>
 
               <div>
-                <label className="mb-1 block text-[12px] font-medium">Link (GitHub / Figma / Live URL)</label>
-                <input
-                  type="url"
-                  value={postLink}
-                  onChange={(e) => setPostLink(e.target.value)}
-                  placeholder="https://..."
-                  className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[12px] outline-none"
-                />
+                <label className="mb-1 block text-[12px] font-medium">
+                  Image Upload or Link (GitHub / Figma / Live URL)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={postLink.startsWith("data:image/") ? "Uploaded image attached" : postLink}
+                    onChange={(e) => setPostLink(e.target.value)}
+                    placeholder="https://... or upload an image"
+                    className="h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[12px] outline-none"
+                  />
+                  <label className="inline-flex h-9 cursor-pointer items-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]">
+                    Upload Image
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (!f || f.size > 1.2 * 1024 * 1024) return;
+                        const r = new FileReader();
+                        r.onload = () => {
+                          if (typeof r.result === "string") setPostLink(r.result);
+                        };
+                        r.readAsDataURL(f);
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div>

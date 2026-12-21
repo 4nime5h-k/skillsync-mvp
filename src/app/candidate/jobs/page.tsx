@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Lock } from "lucide-react";
+import { CheckCircle2, Lock, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { evaluateTagMatch } from "@/lib/matching";
 import { JobCard } from "@/components/job-card";
+import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 
 interface JobRow {
   id: string;
@@ -32,6 +33,10 @@ export default function CandidateJobsPage() {
   const [candidateTags, setCandidateTags] = useState<string[]>([]);
   const [appsByJob, setAppsByJob] = useState<Record<string, ApplicationRow>>({});
   const [badgeToFlowId, setBadgeToFlowId] = useState<Record<string, { id: string; title: string }>>({});
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTag, setSelectedTag] = useState("All");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [eligFilter, setEligFilter] = useState<"all" | "unlocked" | "locked">("all");
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
@@ -123,61 +128,153 @@ export default function CandidateJobsPage() {
 
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading badge-gated jobs...</p>;
 
+  const allTags = ["All", ...Array.from(new Set(jobs.flatMap((j) => j.required_tags || [])))];
+  const q = searchQuery.trim().toLowerCase();
+  const visibleJobs = jobs.filter((job) => {
+    const missing = (job.required_badges || []).filter((b) => !earnedBadges.has(b));
+    const unlocked = missing.length === 0;
+    if (eligFilter === "unlocked" && !unlocked) return false;
+    if (eligFilter === "locked" && unlocked) return false;
+    if (typeFilter !== "All" && job.employment_type.toLowerCase() !== typeFilter.toLowerCase()) {
+      return false;
+    }
+    if (selectedTag !== "All" && !(job.required_tags || []).includes(selectedTag)) {
+      return false;
+    }
+    if (
+      q &&
+      !job.title.toLowerCase().includes(q) &&
+      !job.company.toLowerCase().includes(q) &&
+      !job.description.toLowerCase().includes(q) &&
+      !(job.required_tags || []).some((t) => t.toLowerCase().includes(q))
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
-          Badge-Gated Jobs ({jobs.length})
-        </h1>
-        <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-          Jobs unlock automatically once you hold all required Verified Badges.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
+            Badge-Gated Jobs ({visibleJobs.length})
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+            Jobs unlock automatically once you hold all required Verified Badges.
+          </p>
+        </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {jobs.map((job) => {
-          const reqBadges = job.required_badges || [];
-          const missingBadges = reqBadges.filter((b) => !earnedBadges.has(b));
-          const unlocked = missingBadges.length === 0;
-          const app = appsByJob[job.id];
-          const firstMissingFlow = missingBadges[0] ? badgeToFlowId[missingBadges[0]] : null;
-
-          return (
-            <JobCard
-              key={job.id}
-              job={job}
-              earnedBadges={earnedBadges}
-              footer={
-                app ? (
-                  <span className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] bg-[#27A644]/15 px-3 font-mono text-[11px] uppercase text-[#27A644]">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Applied · {app.stage}
-                  </span>
-                ) : unlocked ? (
-                  <button
-                    type="button"
-                    onClick={() => apply(job)}
-                    className="inline-flex h-8 w-full items-center justify-center rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
-                  >
-                    Apply Now
-                  </button>
-                ) : (
-                  <Link
-                    href={firstMissingFlow ? `/candidate/flows/${firstMissingFlow.id}` : "/candidate/browse"}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
-                  >
-                    <Lock className="h-3 w-3 shrink-0" />
-                    <span className="truncate">
-                      Earn {firstMissingFlow?.title || missingBadges[0]}
-                    </span>
-                  </Link>
-                )
-              }
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search roles, company, tags..."
+              className="h-8 w-52 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
             />
-          );
-        })}
+          </div>
+
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] outline-none"
+          >
+            <option value="All">All Types</option>
+            <option value="Full-time">Full-Time</option>
+            <option value="Internship">Internship</option>
+            <option value="Contract">Contract</option>
+          </select>
+
+          <div className="flex items-center gap-1">
+            {(
+              [
+                ["all", "All"],
+                ["unlocked", "Unlocked"],
+                ["locked", "Locked"],
+              ] as const
+            ).map(([id, lbl]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setEligFilter(id)}
+                className={`rounded-[6px] border px-2.5 py-1 font-mono text-[11px] transition ${
+                  eligFilter === id
+                    ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
+
+      {/* Collapsible Tag Sorting Row */}
+      <CollapsibleTagRow
+        tags={allTags}
+        initialCount={7}
+        selectedTag={selectedTag}
+        onSelect={setSelectedTag}
+      />
+
+      <CollapsibleListSection
+        items={visibleJobs}
+        limit={6}
+        renderItems={(items) => (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((job) => {
+              const reqBadges = job.required_badges || [];
+              const missingBadges = reqBadges.filter((b) => !earnedBadges.has(b));
+              const unlocked = missingBadges.length === 0;
+              const app = appsByJob[job.id];
+              const firstMissingFlow = missingBadges[0] ? badgeToFlowId[missingBadges[0]] : null;
+
+              return (
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  earnedBadges={earnedBadges}
+                  footer={
+                    app ? (
+                      <span className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] bg-[#27A644]/15 px-3 font-mono text-[11px] uppercase text-[#27A644]">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Applied · {app.stage}
+                      </span>
+                    ) : unlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => apply(job)}
+                        className="inline-flex h-8 w-full items-center justify-center rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+                      >
+                        Apply Now
+                      </button>
+                    ) : (
+                      <Link
+                        href={
+                          firstMissingFlow
+                            ? `/candidate/flows/${firstMissingFlow.id}`
+                            : "/candidate/browse"
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+                      >
+                        <Lock className="h-3 w-3 shrink-0" />
+                        <span className="truncate">
+                          Earn {firstMissingFlow?.title || missingBadges[0]}
+                        </span>
+                      </Link>
+                    )
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+      />
     </div>
   );
 }

@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Edit3, Plus, Trash2, X } from "lucide-react";
+import { Edit3, Plus, Search, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { OpenProject, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { OpenProjectCard } from "@/components/open-project-card";
+import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 
 export default function ExpertOpenProjectsPage() {
   const [projects, setProjects] = useState<OpenProject[]>([]);
@@ -23,6 +24,9 @@ export default function ExpertOpenProjectsPage() {
   const [buildGuideText, setBuildGuideText] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTag, setSelectedTag] = useState("All");
+  const [levelFilter, setLevelFilter] = useState("all");
 
   const load = async () => {
     const supabase = createClient();
@@ -89,12 +93,28 @@ export default function ExpertOpenProjectsPage() {
     return <p className="text-[13px] text-[var(--text-muted)]">Loading open projects...</p>;
   }
 
+  const allTags = ["All", ...Array.from(new Set(projects.flatMap((p) => p.tags || [])))];
+  const q = searchQuery.trim().toLowerCase();
+  const visibleProjects = projects.filter((p) => {
+    if (levelFilter !== "all" && p.level !== levelFilter) return false;
+    if (selectedTag !== "All" && !(p.tags || []).includes(selectedTag)) return false;
+    if (
+      q &&
+      !p.title.toLowerCase().includes(q) &&
+      !p.description.toLowerCase().includes(q) &&
+      !(p.tags || []).some((t) => t.toLowerCase().includes(q))
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
-            Open Project Challenges
+            Open Project Challenges ({visibleProjects.length})
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
             Expert-authored projects are highlighted in{" "}
@@ -102,50 +122,84 @@ export default function ExpertOpenProjectsPage() {
           </p>
         </div>
 
-        <Link
-          href="/expert/open-projects/new"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
-        >
-          <Plus className="h-3.5 w-3.5" /> New Open Project
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search challenges..."
+              className="h-8 w-44 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
+            />
+          </div>
+          <select
+            value={levelFilter}
+            onChange={(e) => setLevelFilter(e.target.value)}
+            className="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] outline-none"
+          >
+            <option value="all">All Levels</option>
+            <option value="basic">Basic</option>
+            <option value="advanced">Advanced</option>
+          </select>
+          <Link
+            href="/expert/open-projects/new"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+          >
+            <Plus className="h-3.5 w-3.5" /> New Open Project
+          </Link>
+        </div>
       </div>
 
-      {projects.length === 0 ? (
+      <CollapsibleTagRow
+        tags={allTags}
+        initialCount={7}
+        selectedTag={selectedTag}
+        onSelect={setSelectedTag}
+      />
+
+      {visibleProjects.length === 0 ? (
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
-          <p className="text-[14px] font-medium">No open projects yet</p>
+          <p className="text-[14px] font-medium">No matching open projects</p>
           <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-            Create your first open project challenge to award SkillSync Credits.
+            Try clearing filters or create a new open project challenge.
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p) => (
-            <OpenProjectCard
-              key={p.id}
-              project={p}
-              footer={
-                <div className="flex w-full items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(p)}
-                    className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
-                  >
-                    <Edit3 className="h-3 w-3" /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(p.id)}
-                    className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#EF4444]/30 px-2.5 text-[12px] text-[#EF4444] hover:bg-[#EF4444]/10"
-                  >
-                    <Trash2 className="h-3 w-3" /> Delete
-                  </button>
-                </div>
-              }
-            />
-          ))}
-        </div>
+        <CollapsibleListSection
+          items={visibleProjects}
+          limit={6}
+          renderItems={(items) => (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((p) => (
+                <OpenProjectCard
+                  key={p.id}
+                  project={p}
+                  footer={
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(p)}
+                        className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                      >
+                        <Edit3 className="h-3 w-3" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(p.id)}
+                        className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#EF4444]/30 px-2.5 text-[12px] text-[#EF4444] hover:bg-[#EF4444]/10"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete
+                      </button>
+                    </div>
+                  }
+                />
+              ))}
+            </div>
+          )}
+        />
       )}
 
       {/* Quick Edit Drawer */}

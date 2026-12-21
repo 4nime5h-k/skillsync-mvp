@@ -18,33 +18,123 @@ interface DomainTheme {
   glyph: "uiux" | "code" | "cloud" | "security" | "ai" | "data" | "mobile" | "devops" | "check";
 }
 
-function getDomainTheme(name: string): DomainTheme {
+const PALETTES: Array<[string, string]> = [
+  ["#27A644", "#10B981"],
+  ["#D946EF", "#8B5CF6"],
+  ["#38BDF8", "#2563EB"],
+  ["#F59E0B", "#EA580C"],
+  ["#F43F5E", "#BE123C"],
+  ["#A855F7", "#6366F1"],
+  ["#14B8A6", "#0284C7"],
+  ["#EC4899", "#F59E0B"],
+];
+
+function hashBadgeName(name: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i++) {
+    h ^= name.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+function getDomainTheme(name: string): DomainTheme & { shapeIdx: number; ringIdx: number } {
   const n = name.toLowerCase();
-  if (n.includes("ui") || n.includes("ux") || n.includes("figma") || n.includes("design")) {
-    return { primary: "#D946EF", secondary: "#8B5CF6", glyph: "uiux" };
+  const h = hashBadgeName(name);
+  const [p, s] = PALETTES[h % PALETTES.length];
+  let glyph: DomainTheme["glyph"] = "check";
+  if (n.includes("ui") || n.includes("ux") || n.includes("figma") || n.includes("design")) glyph = "uiux";
+  else if (n.includes("cloud") || n.includes("aws") || n.includes("azure")) glyph = "cloud";
+  else if (n.includes("sec") || n.includes("cyber") || n.includes("owasp") || n.includes("auth")) glyph = "security";
+  else if (n.includes("ai") || n.includes("ml") || n.includes("data") || n.includes("python")) glyph = "ai";
+  else if (n.includes("sql") || n.includes("db") || n.includes("backend") || n.includes("api") || n.includes("system")) glyph = "data";
+  else if (n.includes("android") || n.includes("kotlin") || n.includes("mobile")) glyph = "mobile";
+  else if (n.includes("devops") || n.includes("docker") || n.includes("linux") || n.includes("git")) glyph = "devops";
+  else if (n.includes("html") || n.includes("css") || n.includes("js") || n.includes("react") || n.includes("frontend")) glyph = "code";
+
+  return {
+    primary: p,
+    secondary: s,
+    glyph,
+    shapeIdx: h % 5,
+    ringIdx: (h >> 3) % 4,
+  };
+}
+
+function CrestShape({
+  shapeIdx,
+  gradId,
+  primary,
+}: {
+  shapeIdx: number;
+  gradId: string;
+  primary: string;
+}) {
+  switch (shapeIdx) {
+    case 1:
+      // Hexagon Crest
+      return (
+        <polygon
+          points="28,3 49,15.5 49,40.5 28,53 7,40.5 7,15.5"
+          fill={`${primary}18`}
+          stroke={`url(#${gradId})`}
+          strokeWidth="2.2"
+        />
+      );
+    case 2:
+      // Octagon Medal
+      return (
+        <polygon
+          points="19,4 37,4 52,19 52,37 37,52 19,52 4,37 4,19"
+          fill={`${primary}18`}
+          stroke={`url(#${gradId})`}
+          strokeWidth="2.2"
+        />
+      );
+    case 3:
+      // Diamond Emblem
+      return (
+        <polygon
+          points="28,3 53,28 28,53 3,28"
+          fill={`${primary}18`}
+          stroke={`url(#${gradId})`}
+          strokeWidth="2.2"
+        />
+      );
+    case 4:
+      // Crowned Circle Seal
+      return (
+        <g>
+          <circle
+            cx="28"
+            cy="28"
+            r="23"
+            fill={`${primary}18`}
+            stroke={`url(#${gradId})`}
+            strokeWidth="2.2"
+          />
+          <circle
+            cx="28"
+            cy="28"
+            r="19"
+            fill="none"
+            stroke={`${primary}66`}
+            strokeWidth="1"
+            strokeDasharray="3 2"
+          />
+        </g>
+      );
+    default:
+      // Classic Shield
+      return (
+        <path
+          d="M28 3L7 12V27C7 40 16 50.5 28 53.5C40 50.5 49 40 49 27V12L28 3Z"
+          fill={`${primary}18`}
+          stroke={`url(#${gradId})`}
+          strokeWidth="2.2"
+        />
+      );
   }
-  if (n.includes("cloud") || n.includes("aws") || n.includes("azure")) {
-    return { primary: "#38BDF8", secondary: "#0284C7", glyph: "cloud" };
-  }
-  if (n.includes("sec") || n.includes("cyber") || n.includes("owasp") || n.includes("auth")) {
-    return { primary: "#F43F5E", secondary: "#E11D48", glyph: "security" };
-  }
-  if (n.includes("ai") || n.includes("ml") || n.includes("data") || n.includes("python")) {
-    return { primary: "#A855F7", secondary: "#6366F1", glyph: "ai" };
-  }
-  if (n.includes("sql") || n.includes("db") || n.includes("backend") || n.includes("api") || n.includes("system")) {
-    return { primary: "#F59E0B", secondary: "#D97706", glyph: "data" };
-  }
-  if (n.includes("android") || n.includes("kotlin") || n.includes("mobile")) {
-    return { primary: "#10B981", secondary: "#059669", glyph: "mobile" };
-  }
-  if (n.includes("devops") || n.includes("docker") || n.includes("linux") || n.includes("git")) {
-    return { primary: "#06B6D4", secondary: "#3B82F6", glyph: "devops" };
-  }
-  if (n.includes("html") || n.includes("css") || n.includes("js") || n.includes("react") || n.includes("frontend")) {
-    return { primary: "#27A644", secondary: "#10B981", glyph: "code" };
-  }
-  return { primary: "#27A644", secondary: "#38BDF8", glyph: "check" };
 }
 
 function DomainGlyph({ glyph, color }: { glyph: DomainTheme["glyph"]; color: string }) {
@@ -138,7 +228,8 @@ export function BadgeEmblem({
 }: BadgeEmblemProps) {
   const [certOpen, setCertOpen] = useState(false);
   const theme = getDomainTheme(badgeName);
-  const gradId = `bg-${badgeName.replace(/[^a-zA-Z0-9]/g, "").slice(0, 12)}-${compact ? "c" : "f"}`;
+  const safeId = `${hashBadgeName(badgeName)}-${compact ? "c" : "f"}`;
+  const gradId = `bg-${safeId}`;
 
   if (compact) {
     return (
@@ -158,12 +249,21 @@ export function BadgeEmblem({
               <stop offset="100%" stopColor={theme.secondary} />
             </linearGradient>
           </defs>
-          <path
-            d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z"
-            stroke={`url(#${gradId})`}
-            strokeWidth="2"
-            fill={`${theme.primary}28`}
-          />
+          {theme.shapeIdx % 2 === 0 ? (
+            <path
+              d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z"
+              stroke={`url(#${gradId})`}
+              strokeWidth="2"
+              fill={`${theme.primary}28`}
+            />
+          ) : (
+            <polygon
+              points="12,2 21,7 21,17 12,22 3,17 3,7"
+              stroke={`url(#${gradId})`}
+              strokeWidth="2"
+              fill={`${theme.primary}28`}
+            />
+          )}
           <path
             d="M9 12.2L11.2 14.4L15.5 9.8"
             stroke={theme.primary}
@@ -185,7 +285,6 @@ export function BadgeEmblem({
         title="Click to inspect & print Verified Certificate"
         className="group flex w-full items-start gap-4 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 text-left transition hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]"
       >
-        {/* Multi-Layered Metallic Shield + Domain Artwork */}
         <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
           <svg className="h-16 w-16 drop-shadow-sm" viewBox="0 0 56 56" fill="none">
             <defs>
@@ -194,23 +293,18 @@ export function BadgeEmblem({
                 <stop offset="100%" stopColor={theme.secondary} />
               </linearGradient>
             </defs>
-            {/* Outer Shield */}
-            <path
-              d="M28 3L7 12V27C7 40 16 50.5 28 53.5C40 50.5 49 40 49 27V12L28 3Z"
-              fill={`${theme.primary}18`}
-              stroke={`url(#${gradId})`}
-              strokeWidth="2.2"
-            />
-            {/* Inner Hexagon */}
-            <polygon
-              points="28,10 41,17.5 41,34.5 28,42 15,34.5 15,17.5"
-              fill={`${theme.primary}16`}
-              stroke={`${theme.primary}66`}
-              strokeWidth="1.2"
-            />
-            {/* Corner Spark Stars */}
-            <circle cx="28" cy="7" r="1.3" fill={theme.primary} />
-            <circle cx="28" cy="48.5" r="1.3" fill={theme.secondary} />
+            <CrestShape shapeIdx={theme.shapeIdx} gradId={gradId} primary={theme.primary} />
+            {theme.ringIdx === 1 && (
+              <circle cx="28" cy="28" r="14" stroke={`${theme.secondary}55`} strokeWidth="1" />
+            )}
+            {theme.ringIdx === 2 && (
+              <polygon
+                points="28,11 40,18 40,36 28,43 16,36 16,18"
+                fill="none"
+                stroke={`${theme.primary}55`}
+                strokeWidth="1"
+              />
+            )}
             <DomainGlyph glyph={theme.glyph} color={theme.primary} />
           </svg>
         </div>
@@ -264,18 +358,13 @@ export function BadgeEmblem({
             <div className="mt-6 text-center">
               <div className="mx-auto flex h-20 w-20 items-center justify-center">
                 <svg className="h-20 w-20" viewBox="0 0 56 56" fill="none">
-                  <path
-                    d="M28 3L7 12V27C7 40 16 50.5 28 53.5C40 50.5 49 40 49 27V12L28 3Z"
-                    fill={`${theme.primary}20`}
-                    stroke={theme.primary}
-                    strokeWidth="2.2"
-                  />
-                  <polygon
-                    points="28,10 41,17.5 41,34.5 28,42 15,34.5 15,17.5"
-                    fill={`${theme.primary}18`}
-                    stroke={`${theme.primary}66`}
-                    strokeWidth="1.2"
-                  />
+                  <defs>
+                    <linearGradient id={`${gradId}-m`} x1="8" y1="4" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor={theme.primary} />
+                      <stop offset="100%" stopColor={theme.secondary} />
+                    </linearGradient>
+                  </defs>
+                  <CrestShape shapeIdx={theme.shapeIdx} gradId={`${gradId}-m`} primary={theme.primary} />
                   <DomainGlyph glyph={theme.glyph} color={theme.primary} />
                 </svg>
               </div>

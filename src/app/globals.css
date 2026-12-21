@@ -46,6 +46,89 @@
   --accent: #5E6AD2;
 }
 
+/* Midnight Nord */
+.theme-nord {
+  --bg: #1F2430;
+  --surface: #272D3B;
+  --surface-elevated: #2E3440;
+  --surface-hover: rgba(136, 192, 208, 0.1);
+  --border: rgba(216, 222, 233, 0.1);
+  --border-strong: rgba(216, 222, 233, 0.2);
+  --text: #ECEFF4;
+  --text-secondary: #D8DEE9;
+  --text-muted: #9BA5B8;
+  --text-faint: #6E7A91;
+  --btn-primary-bg: #88C0D0;
+  --btn-primary-fg: #1F2430;
+  --accent: #88C0D0;
+}
+
+/* Tokyo Night */
+.theme-tokyo {
+  --bg: #16161E;
+  --surface: #1A1B26;
+  --surface-elevated: #24283B;
+  --surface-hover: rgba(122, 162, 247, 0.1);
+  --border: rgba(169, 177, 214, 0.1);
+  --border-strong: rgba(169, 177, 214, 0.2);
+  --text: #C0CAF5;
+  --text-secondary: #A9B1D6;
+  --text-muted: #787C99;
+  --text-faint: #565F89;
+  --btn-primary-bg: #7AA2F7;
+  --btn-primary-fg: #16161E;
+  --accent: #7AA2F7;
+}
+
+/* Dracula Velvet */
+.theme-dracula {
+  --bg: #1E1F29;
+  --surface: #282A36;
+  --surface-elevated: #313442;
+  --surface-hover: rgba(189, 147, 249, 0.12);
+  --border: rgba(248, 248, 242, 0.1);
+  --border-strong: rgba(248, 248, 242, 0.2);
+  --text: #F8F8F2;
+  --text-secondary: #E2E2DC;
+  --text-muted: #A4A8C4;
+  --text-faint: #6272A4;
+  --btn-primary-bg: #BD93F9;
+  --btn-primary-fg: #1E1F29;
+  --accent: #BD93F9;
+}
+
+/* Solarized Warm (Light) */
+.theme-solarized {
+  --bg: #FDF6E3;
+  --surface: #F6EEDB;
+  --surface-elevated: #FFFDF7;
+  --surface-hover: rgba(38, 139, 210, 0.08);
+  --border: #E5DCC5;
+  --border-strong: #C9BFA5;
+  --text: #073642;
+  --text-secondary: #2B4C56;
+  --text-muted: #586E75;
+  --text-faint: #839496;
+  --btn-primary-bg: #073642;
+  --btn-primary-fg: #FDF6E3;
+  --accent: #268BD2;
+}
+
+/* UI Surface Presets */
+[data-ui-style="glass"] .rounded-\[12px\],
+[data-ui-style="glass"] .rounded-\[14px\] {
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+}
+
+[data-ui-style="brutal"] .rounded-\[12px\],
+[data-ui-style="brutal"] .rounded-\[14px\],
+[data-ui-style="brutal"] .rounded-\[8px\],
+[data-ui-style="brutal"] .rounded-\[6px\] {
+  border-radius: 3px !important;
+  border-width: 1.5px !important;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -57,4 +140,25 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Tactile Spring Physics & Micro-Animations for All Buttons & Interactive Pills */
+button,
+a[class*="rounded-"] {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+button:not(:disabled):hover,
+a[class*="rounded-"]:hover {
+  transform: translateY(-1px);
+}
+
+button:not(:disabled):active,
+a[class*="rounded-"]:active {
+  transform: translateY(0px) scale(0.97);
 }

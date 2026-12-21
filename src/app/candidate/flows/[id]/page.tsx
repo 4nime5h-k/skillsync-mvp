@@ -256,7 +256,7 @@ export default function FlowWorkspacePage() {
       await awardCreditsAndStreak(
         supabase,
         user.id,
-        10,
+        1,
         `Completed module quiz in ${flow?.title || "Flow"}`,
         "step_quiz"
       );
@@ -265,7 +265,7 @@ export default function FlowWorkspacePage() {
 
     setStepQuizFeedback((p) => ({
       ...p,
-      [stepId]: `Module Passed (${pct}%)! ${!alreadyDone ? "+10 Credits awarded." : ""}`,
+      [stepId]: `Module Passed (${pct}%)! ${!alreadyDone ? "+1 Credit awarded." : ""}`,
     }));
     await load(true);
   };
