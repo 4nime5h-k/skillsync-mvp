@@ -329,23 +329,46 @@ export default async function CandidateHomePage() {
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-      ) : (
-        liveRoadmapNodes.length > 0 && (
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <h2 className="text-[15px] font-medium">Recommended Starting Path</h2>
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  Based on your screening results. Pick a flow to begin!
-                </p>
-              </div>
-              <Link href="/candidate/screening" className="text-[12px] text-[var(--accent)] hover:underline">
-                Retake diagnostic
-              </Link>
+      ) : liveRoadmapNodes.some((n) => n.status !== "completed") ? (
+        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-[15px] font-medium">Recommended Starting Path</h2>
+              <p className="text-[12px] text-[var(--text-muted)]">
+                Based on your screening results. Pick a flow to begin!
+              </p>
             </div>
-            <RoadmapFlowchart nodes={liveRoadmapNodes.slice(0, 8)} />
+            <Link href="/candidate/screening" className="text-[12px] text-[var(--accent)] hover:underline">
+              Retake diagnostic
+            </Link>
           </div>
-        )
+          <RoadmapFlowchart
+            nodes={liveRoadmapNodes.filter((n) => n.status !== "completed").slice(0, 8)}
+          />
+        </div>
+      ) : (
+        <div className="flex flex-col justify-between gap-4 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-[15px] font-semibold">No Active Learning Path Selected</h2>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+              You have 0 active flows right now. Choose a new learning path from Browse Flows or retake your diagnostic for a new track.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/candidate/screening"
+              className="inline-flex h-8 items-center rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[12px] font-medium hover:border-[var(--border-strong)]"
+            >
+              Change Track / Screening
+            </Link>
+            <Link
+              href="/candidate/browse"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+            >
+              Browse Flows <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
       )}
 
       {/* Resume Card */}
