@@ -156,15 +156,24 @@ export function PortalShell({
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("notifications")
-      .select("*")
-      .eq("user_id", profile.id)
-      .order("created_at", { ascending: false })
-      .limit(15)
-      .then(({ data }) => {
-        if (data) setNotifications(data as NotificationItem[]);
-      });
+    const fetchNotifs = () => {
+      supabase
+        .from("notifications")
+        .select("*")
+        .eq("user_id", profile.id)
+        .order("created_at", { ascending: false })
+        .limit(20)
+        .then(({ data }) => {
+          if (data) setNotifications(data as NotificationItem[]);
+        });
+    };
+    fetchNotifs();
+    const timer = setInterval(fetchNotifs, 15000);
+    window.addEventListener("focus", fetchNotifs);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", fetchNotifs);
+    };
   }, [profile.id, pathname]);
 
   useEffect(() => {

@@ -33,6 +33,7 @@ import { TagPicker } from "./tag-picker";
 import { ExpandableText } from "./expandable-text";
 import { getGlobalRankTier, RANK_FORMULA_TOOLTIP } from "@/lib/ranks";
 import { UserAvatar } from "./user-avatar";
+import { roleHomePath } from "@/lib/types";
 
 interface CommunityRow {
   id: string;
@@ -117,6 +118,8 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
   const [recentSlugs, setRecentSlugs] = useState<string[]>([]);
   const [joinedSlugs, setJoinedSlugs] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchHighlightIdx, setSearchHighlightIdx] = useState(0);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
   const [sortBy, setSortBy] = useState<"hot" | "new" | "top">("hot");
   const [feedFilter, setFeedFilter] = useState<"all" | "showcase" | "question" | "top">("all");
   const [openCommentsPostId, setOpenCommentsPostId] = useState<string | null>(null);
@@ -302,6 +305,15 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
         .from("community_posts")
         .update({ upvotes_count: post.upvotes_count + 1 })
         .eq("id", post.id);
+      if (post.author_id && post.author_id !== me.id) {
+        const targetRole = post.profiles?.role || "candidate";
+        await supabase.from("notifications").insert({
+          user_id: post.author_id,
+          title: `New Upvote: ${post.title.slice(0, 45)}`,
+          body: `${me.full_name || me.username} upvoted your post in ${post.communities?.name || "Community"}.`,
+          target_url: `${roleHomePath(targetRole)}/community`,
+        });
+      }
     } else if (hasUpvoted) {
       await supabase
         .from("community_upvotes")
@@ -380,6 +392,16 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
       author_id: me.id,
       body: commentDraft.trim(),
     });
+    const targetPost = posts.find((p) => p.id === postId);
+    if (targetPost && targetPost.author_id && targetPost.author_id !== me.id) {
+      const targetRole = targetPost.profiles?.role || "candidate";
+      await supabase.from("notifications").insert({
+        user_id: targetPost.author_id,
+        title: `New Comment on "${targetPost.title.slice(0, 40)}"`,
+        body: `${me.full_name || me.username}: ${commentDraft.trim().slice(0, 80)}`,
+        target_url: `${roleHomePath(targetRole)}/community`,
+      });
+    }
     setCommentDraft("");
     await load();
   };
@@ -389,9 +411,20 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
   }
 
   const q = searchQuery.trim().toLowerCase();
-  const filteredCommunities = communities.filter(
-    (c) => !q || c.name.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)
-  );
+  const filteredCommunities = communities
+    .filter(
+      (c) =>
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        c.name.replace(/^c\//, "").toLowerCase().startsWith(q) ||
+        c.description.toLowerCase().includes(q)
+    )
+    .sort((a, b) => {
+      if (!q) return 0;
+      const aStarts = a.name.replace(/^c\//, "").toLowerCase().startsWith(q) ? 0 : 1;
+      const bStarts = b.name.replace(/^c\//, "").toLowerCase().startsWith(q) ? 0 : 1;
+      return aStarts - bStarts;
+    });
   const activeCommunity = communities.find((c) => c.slug === selectedSlug) || null;
 
   const visiblePosts = posts
@@ -461,10 +494,58 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search SkillSync c/channels..."
+              onFocus={() => setSearchDropdownOpen(true)}
+              onBlur={() => setTimeout(() => setSearchDropdownOpen(false), 150)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSearchHighlightIdx(0);
+                setSearchDropdownOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (!searchDropdownOpen || filteredCommunities.length === 0) return;
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setSearchHighlightIdx((i) => Math.min(filteredCommunities.length - 1, i + 1));
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setSearchHighlightIdx((i) => Math.max(0, i - 1));
+                } else if (e.key === "Enter" && q) {
+                  e.preventDefault();
+                  const chosen = filteredCommunities[searchHighlightIdx] || filteredCommunities[0];
+                  if (chosen) {
+                    selectCommunity(chosen.slug, chosen.id);
+                    setSearchQuery("");
+                    setSearchDropdownOpen(false);
+                  }
+                }
+              }}
+              placeholder="Search c/channels (↑↓ Enter)..."
               className="h-8 w-56 rounded-full border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 text-[12px] outline-none focus:border-[var(--accent)] sm:w-64"
             />
+            {searchDropdownOpen && q && filteredCommunities.length > 0 && (
+              <div className="absolute left-0 top-full z-40 mt-1.5 w-full overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1 shadow-xl">
+                {filteredCommunities.slice(0, 6).map((c, idx) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      selectCommunity(c.slug, c.id);
+                      setSearchQuery("");
+                      setSearchDropdownOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-[6px] px-2.5 py-1.5 text-left text-[12px] ${
+                      idx === searchHighlightIdx
+                        ? "bg-[var(--accent)]/15 text-[var(--text)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+                    }`}
+                  >
+                    <span className="font-mono font-medium">{c.name}</span>
+                    <span className="font-mono text-[10px] text-[var(--text-faint)]">↵</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <button
             type="button"

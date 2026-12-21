@@ -55,7 +55,14 @@ export function TagPicker({
 
   const q = query.trim();
   const qLower = q.toLowerCase();
-  const suggestions = q ? suggestTags(q, 5) : [];
+  const rawSuggestions = q ? suggestTags(q, 8) : [];
+  const suggestions = [...rawSuggestions]
+    .sort((a, b) => {
+      const aStarts = a.tag.toLowerCase().startsWith(qLower) ? 0 : 1;
+      const bStarts = b.tag.toLowerCase().startsWith(qLower) ? 0 : 1;
+      return aStarts - bStarts;
+    })
+    .slice(0, 6);
 
   const filteredCategories = TAG_CATEGORIES.map((cat) => ({
     ...cat,

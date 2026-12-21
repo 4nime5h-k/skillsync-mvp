@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Move, RotateCcw, X, ZoomIn } from "lucide-react";
+import { Check, Maximize2, Minimize2, Move, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 
 interface ImageCropModalProps {
   file: File | null;
@@ -14,9 +14,13 @@ export function ImageCropModal({ file, aspect, onCancel, onApply }: ImageCropMod
   const [imgSrc, setImgSrc] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [imgNatural, setImgNatural] = useState({ w: 1, h: 1 });
   const [dragging, setDragging] = useState(false);
   const dragStartRef = useRef({ x: 0, y: 0, origX: 0, origY: 0 });
   const imgRef = useRef<HTMLImageElement | null>(null);
+
+  const boxW = aspect === "banner" ? 450 : 240;
+  const boxH = aspect === "banner" ? 150 : 240;
 
   useEffect(() => {
     if (!file) {
@@ -27,7 +31,6 @@ export function ImageCropModal({ file, aspect, onCancel, onApply }: ImageCropMod
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setImgSrc(reader.result);
-        setZoom(1);
         setOffset({ x: 0, y: 0 });
       }
     };
@@ -36,8 +39,10 @@ export function ImageCropModal({ file, aspect, onCancel, onApply }: ImageCropMod
 
   if (!file || !imgSrc) return null;
 
-  const boxW = aspect === "banner" ? 450 : 240;
-  const boxH = aspect === "banner" ? 150 : 240;
+  // Base scale fits the ENTIRE image inside the frame ("contain" = 1.0x default so nothing is cropped!)
+  const containScale = Math.min(boxW / imgNatural.w, boxH / imgNatural.h);
+  const coverScale = Math.max(boxW / imgNatural.w, boxH / imgNatural.h);
+  const fillZoom = Math.max(1, Number((coverScale / (containScale || 1)).toFixed(2)));
 
   const handlePointerDown = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -71,20 +76,26 @@ export function ImageCropModal({ file, aspect, onCancel, onApply }: ImageCropMod
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const baseScale = Math.max(boxW / img.naturalWidth, boxH / img.naturalHeight);
-    const totalScale = baseScale * zoom;
     const ratio = outW / boxW;
 
-    const drawW = img.naturalWidth * totalScale * ratio;
-    const drawH = img.naturalHeight * totalScale * ratio;
+    // LinkedIn-style ambient blurred backdrop so "Fit Entire Image" never has harsh empty bars
+    ctx.save();
+    ctx.filter = "blur(24px) brightness(0.55)";
+    const bgScale = Math.max(outW / img.naturalWidth, outH / img.naturalHeight) * 1.1;
+    const bgW = img.naturalWidth * bgScale;
+    const bgH = img.naturalHeight * bgScale;
+    ctx.drawImage(img, (outW - bgW) / 2, (outH - bgH) / 2, bgW, bgH);
+    ctx.restore();
+
+    const totalScale = containScale * zoom * ratio;
+    const drawW = img.naturalWidth * totalScale;
+    const drawH = img.naturalHeight * totalScale;
     const drawX = (outW - drawW) / 2 + offset.x * ratio;
     const drawY = (outH - drawH) / 2 + offset.y * ratio;
 
-    ctx.fillStyle = "#08090A";
-    ctx.fillRect(0, 0, outW, outH);
     ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-    onApply(canvas.toDataURL("image/jpeg", 0.85));
+    onApply(canvas.toDataURL("image/jpeg", 0.86));
   };
 
   return (
@@ -93,10 +104,12 @@ export function ImageCropModal({ file, aspect, onCancel, onApply }: ImageCropMod
         <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
           <div>
             <h3 className="text-[15px] font-semibold">
-              {aspect === "banner" ? "Crop & Position Banner" : "Crop & Position Profile Picture"}
+              {aspect === "banner"
+                ? "Fit, Zoom & Position Banner"
+                : "Fit, Zoom & Position Profile Picture"}
             </h3>
             <p className="text-[11px] text-[var(--text-muted)]">
-              Drag the image to position, and use zoom to frame it cleanly.
+              Rescale to fit the full image without cropping, or zoom &amp; drag to frame.
             </p>
           </div>
           <button
@@ -108,30 +121,68 @@ export function ImageCropModal({ file, aspect, onCancel, onApply }: ImageCropMod
           </button>
         </div>
 
-        <div className="mt-4 flex flex-col items-center gap-4">
+        <div className="mt-4 flex flex-col items-center gap-3.5">
+          {/* Quick Fit / Fill Mode Buttons */}
+          <div className="flex w-full items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setZoom(1);
+                setOffset({ x: 0, y: 0 });
+              }}
+              className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] font-medium hover:border-[var(--accent)]"
+            >
+              <Minimize2 className="h-3 w-3 text-[#27A644]" /> Fit Entire Image (No Crop)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setZoom(fillZoom);
+                setOffset({ x: 0, y: 0 });
+              }}
+              className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] font-medium hover:border-[var(--accent)]"
+            >
+              <Maximize2 className="h-3 w-3 text-[var(--accent)]" /> Fill Frame
+            </button>
+          </div>
+
           <div
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             style={{ width: boxW, height: boxH }}
-            className={`relative max-w-full cursor-grab overflow-hidden border-2 border-[var(--accent)] bg-black active:cursor-grabbing ${
+            className={`relative max-w-full cursor-grab overflow-hidden border-2 border-[var(--accent)] bg-[#08090A] active:cursor-grabbing ${
               aspect === "avatar" ? "rounded-full" : "rounded-[10px]"
             }`}
           >
+            {/* Ambient blurred backdrop matching LinkedIn banner framing */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={imgSrc}
+              alt=""
+              draggable={false}
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-lg"
+            />
+            {/* Main Rescaled / Positioned Image */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={imgRef}
               src={imgSrc}
-              alt="Crop preview"
+              alt="Preview"
               draggable={false}
+              onLoad={(e) => {
+                const el = e.currentTarget;
+                setImgNatural({ w: el.naturalWidth || 1, h: el.naturalHeight || 1 });
+                setZoom(1);
+                setOffset({ x: 0, y: 0 });
+              }}
               style={{
-                transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px)) scale(${zoom})`,
+                width: imgNatural.w * containScale * zoom,
+                height: imgNatural.h * containScale * zoom,
+                transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))`,
                 left: "50%",
                 top: "50%",
                 maxWidth: "none",
-                minWidth: "100%",
-                minHeight: "100%",
-                objectFit: "cover",
               }}
               className="pointer-events-none absolute select-none"
             />
@@ -140,19 +191,35 @@ export function ImageCropModal({ file, aspect, onCancel, onApply }: ImageCropMod
             </span>
           </div>
 
-          <div className="flex w-full items-center gap-3 px-2">
-            <ZoomIn className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+          {/* Zoom Out / Slider / Zoom In */}
+          <div className="flex w-full items-center gap-2 px-2">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.3, Number((z - 0.15).toFixed(2))))}
+              title="Zoom out"
+              className="rounded border border-[var(--border)] p-1 text-[var(--text-muted)] hover:text-[var(--text)]"
+            >
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
             <input
               type="range"
-              min={1}
-              max={2.6}
+              min={0.3}
+              max={3}
               step={0.05}
               value={zoom}
               onChange={(e) => setZoom(Number(e.target.value))}
               className="flex-1 accent-[var(--accent)]"
             />
-            <span className="w-10 text-right font-mono text-[11px] text-[var(--text-muted)]">
-              {zoom.toFixed(1)}x
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(3, Number((z + 0.15).toFixed(2))))}
+              title="Zoom in"
+              className="rounded border border-[var(--border)] p-1 text-[var(--text-muted)] hover:text-[var(--text)]"
+            >
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+            <span className="w-11 text-right font-mono text-[11px] text-[var(--text-muted)]">
+              {Math.round(zoom * 100)}%
             </span>
             <button
               type="button"
@@ -160,7 +227,7 @@ export function ImageCropModal({ file, aspect, onCancel, onApply }: ImageCropMod
                 setZoom(1);
                 setOffset({ x: 0, y: 0 });
               }}
-              title="Reset position"
+              title="Reset to fit"
               className="rounded border border-[var(--border)] p-1 text-[var(--text-muted)] hover:text-[var(--text)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -181,7 +248,7 @@ export function ImageCropModal({ file, aspect, onCancel, onApply }: ImageCropMod
             onClick={handleApply}
             className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[12px] font-medium text-[var(--btn-primary-fg)]"
           >
-            <Check className="h-3.5 w-3.5" /> Apply Crop
+            <Check className="h-3.5 w-3.5" /> Save Image
           </button>
         </div>
       </div>
