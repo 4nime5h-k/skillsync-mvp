@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Edit3, Plus, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Flow, SkillLevel, SubmissionLinkType, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
+import { FlowCard } from "@/components/flow-card";
 
 interface StepDraft {
   title: string;
@@ -248,13 +250,14 @@ export default function RecruiterFlowsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
+        <Link
+          href="/recruiter/flows/new"
+          target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
         >
           <Plus className="h-3.5 w-3.5" /> New Sponsored Flow
-        </button>
+        </Link>
       </div>
 
       {flows.length === 0 ? (
@@ -262,51 +265,43 @@ export default function RecruiterFlowsPage() {
           No recruiter-sponsored flows yet. Click &ldquo;New Sponsored Flow&rdquo; to publish a hiring prep path.
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {flows.map((flow) => (
-            <div
+            <FlowCard
               key={flow.id}
-              className="flex flex-col justify-between gap-3 rounded-[12px] border border-[#F59E0B]/50 bg-[var(--surface)] p-4 sm:flex-row sm:items-center"
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-semibold">{flow.title}</span>
-                  <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#F59E0B]">
-                    Sponsored by Recruiter
-                  </span>
-                  <span className="rounded-full border border-[var(--border)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                    {flow.status}
-                  </span>
+              flow={flow}
+              footer={
+                <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleStatus(flow)}
+                    className={`h-7 rounded-[6px] border px-2.5 font-mono text-[10px] font-medium ${
+                      flow.status === "published"
+                        ? "border-[#27A644]/35 bg-[#27A644]/10 text-[#27A644]"
+                        : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {flow.status === "published" ? "Published" : "Draft"}
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(flow)}
+                      className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-hover)]"
+                    >
+                      <Edit3 className="h-3 w-3" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteFlow(flow)}
+                      className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2 text-[11px] text-[#EB5757] hover:bg-[#EB5757]/10"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
-                <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-                  {flow.track} · {flow.badge_name} · Gate: {flow.pass_threshold}%
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleStatus(flow)}
-                  className="h-8 rounded-[6px] border border-[var(--border)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
-                >
-                  {flow.status === "published" ? "Draft" : "Publish"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEdit(flow)}
-                  className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-[12px] font-medium"
-                >
-                  <Edit3 className="h-3 w-3" /> Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteFlow(flow)}
-                  className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
-                >
-                  <Trash2 className="h-3 w-3" /> Remove
-                </button>
-              </div>
-            </div>
+              }
+            />
           ))}
         </div>
       )}

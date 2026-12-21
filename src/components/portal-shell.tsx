@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -146,6 +146,8 @@ export function PortalShell({
   const [earnOpen, setEarnOpen] = useState(false);
   const [liveCredits, setLiveCredits] = useState<number>(profile.credits ?? 0);
   const [liveStreak, setLiveStreak] = useState<number>(profile.streak_days ?? 0);
+  const notifRef = useRef<HTMLDivElement>(null);
+  const earnRef = useRef<HTMLDivElement>(null);
 
   const navItems = NAV_BY_ROLE[profile.role] || NAV_BY_ROLE.candidate;
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -192,9 +194,25 @@ export function PortalShell({
         e.preventDefault();
         setSearchOpen((prev) => !prev);
       }
+      if (e.key === "Escape") {
+        setNotifOpen(false);
+        setEarnOpen(false);
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+      if (earnRef.current && !earnRef.current.contains(e.target as Node)) {
+        setEarnOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
   }, []);
 
   const handleNotificationClick = async (n: NotificationItem) => {
@@ -442,7 +460,7 @@ export function PortalShell({
                   <span className="hidden text-[var(--text-muted)] sm:inline">Credits</span>
                 </Link>
 
-                <div className="relative">
+                <div ref={earnRef} className="relative">
                 <button
                   type="button"
                   onClick={() => setEarnOpen((o) => !o)}
@@ -534,7 +552,7 @@ export function PortalShell({
             </button>
 
             {/* Live Bell Notification Dropdown */}
-            <div className="relative">
+            <div ref={notifRef} className="relative">
               <button
                 type="button"
                 onClick={() => setNotifOpen((o) => !o)}

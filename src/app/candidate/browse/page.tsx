@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Lock } from "lucide-react";
+import { ArrowRight, Check, Lock, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Flow } from "@/lib/types";
 import { FlowCard } from "@/components/flow-card";
@@ -11,6 +11,8 @@ export default function BrowseFlowsPage() {
   const [flows, setFlows] = useState<Flow[]>([]);
   const [activeIds, setActiveIds] = useState<Set<string>>(new Set());
   const [trackFilter, setTrackFilter] = useState<string>("All");
+  const [tierFilter, setTierFilter] = useState<number>(0);
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,18 +78,66 @@ export default function BrowseFlowsPage() {
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading flows...</p>;
 
   const tracks = ["All", ...Array.from(new Set(flows.map((f) => f.track || "General")))];
-  const visibleFlows =
-    trackFilter === "All" ? flows : flows.filter((f) => (f.track || "General") === trackFilter);
+  const q = searchQuery.trim().toLowerCase();
+  const visibleFlows = flows.filter((f) => {
+    const trackOk = trackFilter === "All" || (f.track || "General") === trackFilter;
+    const tierOk = tierFilter === 0 || (f.level_tier ?? 1) === tierFilter;
+    const searchOk =
+      !q ||
+      f.title.toLowerCase().includes(q) ||
+      f.description.toLowerCase().includes(q) ||
+      (f.required_tags || []).some((t) => t.toLowerCase().includes(q));
+    return trackOk && tierOk && searchOk;
+  });
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
-          Browse Flows ({flows.length})
-        </h1>
-        <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-          Active slots: <span className="font-mono">{activeIds.size}/3</span>. Each flow opens in a dedicated tab with 5 curated modules, an 80% practical final test, and a real project brief.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--accent)]">
+            Google Skills-Style Catalog
+          </p>
+          <h1 className="mt-1 text-[24px] font-semibold tracking-[-0.015em]">
+            Browse Learning Paths ({visibleFlows.length})
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+            Active slots: <span className="font-mono">{activeIds.size}/3</span>. Every path opens in a dedicated tab with 5 modules, an 80% final exam, and a project brief.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search paths or skills..."
+              className="h-8 w-52 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            {[
+              [0, "All Tiers"],
+              [1, "Beginner"],
+              [2, "Intermediate"],
+              [3, "Advanced"],
+            ].map(([tVal, label]) => (
+              <button
+                key={String(tVal)}
+                type="button"
+                onClick={() => setTierFilter(Number(tVal))}
+                className={`rounded-[6px] border px-2.5 py-1 font-mono text-[11px] transition ${
+                  tierFilter === Number(tVal)
+                    ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5">

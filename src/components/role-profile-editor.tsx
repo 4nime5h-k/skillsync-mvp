@@ -1,19 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
+  Award,
+  Briefcase,
   Building2,
   Check,
   Edit3,
   ExternalLink,
   FolderGit2,
+  GitBranch,
   Globe,
   Link2,
   MapPin,
+  ShieldCheck,
+  Star,
+  Users,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Profile, UserRole } from "@/lib/types";
+import { Flow, OpenProject, Profile, UserRole } from "@/lib/types";
+import type { JobCardData } from "@/components/job-card";
 import { TagPicker } from "./tag-picker";
 
 const AVATAR_STYLES: Record<string, string> = {
@@ -24,12 +32,31 @@ const AVATAR_STYLES: Record<string, string> = {
   "avatar-5": "bg-[#D946EF] text-white",
 };
 
+interface ExpertStats {
+  reviewsCompleted: number;
+  badgesIssued: number;
+  referralsSent: number;
+  trustPct: number;
+  flows: Flow[];
+  openProjects: OpenProject[];
+}
+
+interface RecruiterStats {
+  openJobs: number;
+  totalApplicants: number;
+  hiredCount: number;
+  sponsoredCount: number;
+  jobs: JobCardData[];
+}
+
 export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" | "recruiter"> }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [expertStats, setExpertStats] = useState<ExpertStats | null>(null);
+  const [recruiterStats, setRecruiterStats] = useState<RecruiterStats | null>(null);
 
   const [fullName, setFullName] = useState("");
   const [headline, setHeadline] = useState("");
@@ -65,6 +92,85 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
       setWebsiteUrl(p.website_url || "");
       setDomainTags(p.domain_tags || []);
     }
+
+    if (role === "expert") {
+      const [
+        { count: reviewsCompleted },
+        { count: badgesIssued },
+        { count: referralsSent },
+        { data: ratedApps },
+        { data: myFlows },
+        { data: myProjects },
+      ] = await Promise.all([
+        supabase
+          .from("submissions")
+          .select("id", { count: "exact", head: true })
+          .eq("reviewer_id", user.id),
+        supabase
+          .from("verified_badges")
+          .select("id", { count: "exact", head: true })
+          .eq("issuer_id", user.id),
+        supabase
+          .from("submissions")
+          .select("id", { count: "exact", head: true })
+          .eq("reviewer_id", user.id)
+          .eq("is_referred", true),
+        supabase
+          .from("applications")
+          .select("validator_trust_rating")
+          .not("validator_trust_rating", "is", null),
+        supabase.from("flows").select("*").eq("author_id", user.id).order("title").limit(6),
+        supabase.from("open_projects").select("*").eq("author_id", user.id).order("title").limit(6),
+      ]);
+      const ratings = ratedApps || [];
+      let trustPct = 100;
+      if (ratings.length > 0) {
+        const sum = ratings.reduce((acc, r) => {
+          if (r.validator_trust_rating === "yes") return acc + 100;
+          if (r.validator_trust_rating === "maybe") return acc + 50;
+          return acc;
+        }, 0);
+        trustPct = Math.round(sum / ratings.length);
+      }
+      setExpertStats({
+        reviewsCompleted: reviewsCompleted || 0,
+        badgesIssued: badgesIssued || 0,
+        referralsSent: referralsSent || 0,
+        trustPct,
+        flows: (myFlows as Flow[]) || [],
+        openProjects: (myProjects as OpenProject[]) || [],
+      });
+    } else {
+      const [{ data: myJobs }, { count: flowsCount }, { count: challengesCount }] = await Promise.all([
+        supabase.from("jobs").select("*").eq("recruiter_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("flows").select("id", { count: "exact", head: true }).eq("author_id", user.id),
+        supabase
+          .from("open_projects")
+          .select("id", { count: "exact", head: true })
+          .eq("author_id", user.id),
+      ]);
+      const jobsList = (myJobs as JobCardData[]) || [];
+      const jobIds = jobsList.map((j) => j.id);
+      let totalApplicants = 0;
+      let hiredCount = 0;
+      if (jobIds.length > 0) {
+        const { data: apps } = await supabase
+          .from("applications")
+          .select("id, stage")
+          .in("job_id", jobIds);
+        const appList = apps || [];
+        totalApplicants = appList.length;
+        hiredCount = appList.filter((a) => a.stage === "hired").length;
+      }
+      setRecruiterStats({
+        openJobs: jobsList.filter((j) => j.status === "open").length,
+        totalApplicants,
+        hiredCount,
+        sponsoredCount: (flowsCount || 0) + (challengesCount || 0),
+        jobs: jobsList.slice(0, 6),
+      });
+    }
+
     setLoading(false);
   };
 
@@ -129,6 +235,7 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
         </div>
       )}
 
+      {/* Hero Banner & Identity Card */}
       <section className={`overflow-hidden rounded-[12px] border bg-[var(--surface)] ${accentBorder}`}>
         <div className="relative h-36 w-full border-b border-[var(--border)] bg-[var(--surface-elevated)]">
           {profile.banner_url ? (
@@ -157,7 +264,7 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
 
             <div className="flex items-center gap-2 pt-2">
               <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${accentPill}`}>
-                {isExpert ? "Expert Validator" : "Recruiter"}
+                {isExpert ? "Expert Validator" : "Recruiter & Company"}
               </span>
               <button
                 type="button"
@@ -232,8 +339,82 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
         </div>
       </section>
 
+      {/* Role Performance & Impact Metrics */}
+      {isExpert && expertStats && (
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>Reviews Completed</span>
+              <ShieldCheck className="h-4 w-4 text-[#D946EF]" />
+            </div>
+            <p className="mt-1.5 font-mono text-[22px] font-semibold">{expertStats.reviewsCompleted}</p>
+          </div>
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>Badges Issued</span>
+              <Award className="h-4 w-4 text-[#27A644]" />
+            </div>
+            <p className="mt-1.5 font-mono text-[22px] font-semibold">{expertStats.badgesIssued}</p>
+          </div>
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>★ Referrals Sent</span>
+              <Star className="h-4 w-4 text-[#F59E0B]" />
+            </div>
+            <p className="mt-1.5 font-mono text-[22px] font-semibold">{expertStats.referralsSent}</p>
+          </div>
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>Recruiter Trust</span>
+              <Check className="h-4 w-4 text-[#27A644]" />
+            </div>
+            <p className="mt-1.5 font-mono text-[22px] font-semibold text-[#27A644]">
+              {expertStats.trustPct}%
+            </p>
+          </div>
+        </section>
+      )}
+
+      {!isExpert && recruiterStats && (
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>Open Roles</span>
+              <Briefcase className="h-4 w-4 text-[#F59E0B]" />
+            </div>
+            <p className="mt-1.5 font-mono text-[22px] font-semibold">{recruiterStats.openJobs}</p>
+          </div>
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>Badge-Matched Applicants</span>
+              <Users className="h-4 w-4 text-[#38BDF8]" />
+            </div>
+            <p className="mt-1.5 font-mono text-[22px] font-semibold">{recruiterStats.totalApplicants}</p>
+          </div>
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>Hires Completed</span>
+              <Check className="h-4 w-4 text-[#27A644]" />
+            </div>
+            <p className="mt-1.5 font-mono text-[22px] font-semibold text-[#27A644]">
+              {recruiterStats.hiredCount}
+            </p>
+          </div>
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>Sponsored Content</span>
+              <GitBranch className="h-4 w-4 text-[#F59E0B]" />
+            </div>
+            <p className="mt-1.5 font-mono text-[22px] font-semibold">{recruiterStats.sponsoredCount}</p>
+          </div>
+        </section>
+      )}
+
+      {/* About & Domain Tags */}
       <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
-        <h2 className="text-[15px] font-semibold">About</h2>
+        <h2 className="text-[15px] font-semibold">
+          {isExpert ? "About & Validation Focus" : "About the Company & Hiring Team"}
+        </h2>
         <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-[var(--text-secondary)]">
           {profile.bio || "Add a short summary about your domain expertise or hiring focus."}
         </p>
@@ -251,12 +432,97 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
         )}
       </section>
 
+      {/* Authored Flows / Active Jobs Preview */}
+      {isExpert && expertStats && (
+        <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold">
+              Authored Flows & Open Projects ({expertStats.flows.length + expertStats.openProjects.length})
+            </h2>
+            <Link href="/expert/flows" className="text-[12px] font-medium text-[#D946EF] hover:underline">
+              Manage Catalog →
+            </Link>
+          </div>
+          {expertStats.flows.length === 0 && expertStats.openProjects.length === 0 ? (
+            <p className="text-[12px] text-[var(--text-muted)]">
+              You haven&apos;t authored any flows or open projects yet.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {expertStats.flows.map((f) => (
+                <div
+                  key={f.id}
+                  className="flex items-center justify-between rounded-[8px] border border-[#D946EF]/30 bg-[var(--bg)] px-3 py-2.5 text-[12px]"
+                >
+                  <span className="truncate font-medium">{f.title}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[#D946EF]">Flow · {f.status}</span>
+                </div>
+              ))}
+              {expertStats.openProjects.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between rounded-[8px] border border-[#D946EF]/30 bg-[var(--bg)] px-3 py-2.5 text-[12px]"
+                >
+                  <span className="truncate font-medium">{p.title}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[#D946EF]">
+                    Project · {p.credits_reward} cr
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {!isExpert && recruiterStats && (
+        <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold">
+              Active Company Roles ({recruiterStats.jobs.length})
+            </h2>
+            <Link href="/recruiter/jobs" className="text-[12px] font-medium text-[#F59E0B] hover:underline">
+              Manage Jobs →
+            </Link>
+          </div>
+          {recruiterStats.jobs.length === 0 ? (
+            <p className="text-[12px] text-[var(--text-muted)]">
+              No roles posted yet. Create a badge-gated job from Job Board.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {recruiterStats.jobs.map((j) => (
+                <div
+                  key={j.id}
+                  className="flex items-center justify-between rounded-[8px] border border-[#F59E0B]/30 bg-[var(--bg)] px-3 py-2.5 text-[12px]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{j.title}</p>
+                    <p className="truncate text-[11px] text-[var(--text-muted)]">
+                      {j.location} · {j.employment_type}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                      j.status === "open"
+                        ? "bg-[#27A644]/15 text-[#27A644]"
+                        : "bg-[var(--surface)] text-[var(--text-faint)]"
+                    }`}
+                  >
+                    {j.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {editOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[1px]">
           <div className="h-full w-full max-w-[540px] overflow-y-auto border-l border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-4">
               <h2 className="text-[18px] font-semibold">
-                Edit {isExpert ? "Expert Validator" : "Recruiter"} Profile
+                Edit {isExpert ? "Expert Validator" : "Recruiter & Company"} Profile
               </h2>
               <button
                 type="button"

@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Briefcase, CheckCircle2, Lock, MapPin } from "lucide-react";
+import { CheckCircle2, Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { evaluateTagMatch } from "@/lib/matching";
+import { JobCard } from "@/components/job-card";
 
 interface JobRow {
   id: string;
@@ -125,13 +126,15 @@ export default function CandidateJobsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Badge-Gated Jobs</h1>
+        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
+          Badge-Gated Jobs ({jobs.length})
+        </h1>
         <p className="mt-1 text-[13px] text-[var(--text-muted)]">
           Jobs unlock automatically once you hold all required Verified Badges.
         </p>
       </div>
 
-      <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {jobs.map((job) => {
           const reqBadges = job.required_badges || [];
           const missingBadges = reqBadges.filter((b) => !earnedBadges.has(b));
@@ -140,83 +143,38 @@ export default function CandidateJobsPage() {
           const firstMissingFlow = missingBadges[0] ? badgeToFlowId[missingBadges[0]] : null;
 
           return (
-            <div
+            <JobCard
               key={job.id}
-              className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-3"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-muted)]">
-                    <span className="font-medium text-[var(--text)]">{job.company}</span>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3 w-3" /> {job.location}
-                    </span>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Briefcase className="h-3 w-3" /> {job.employment_type}
-                    </span>
-                    {job.salary_range && (
-                      <>
-                        <span>·</span>
-                        <span className="font-mono">{job.salary_range}</span>
-                      </>
-                    )}
-                  </div>
-                  <h2 className="mt-1.5 text-[16px] font-semibold">{job.title}</h2>
-                </div>
-
-                {app ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#27A644]/15 px-3 py-1 font-mono text-[11px] uppercase text-[#27A644]">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> {app.stage}
+              job={job}
+              earnedBadges={earnedBadges}
+              footer={
+                app ? (
+                  <span className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] bg-[#27A644]/15 px-3 font-mono text-[11px] uppercase text-[#27A644]">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Applied · {app.stage}
                   </span>
                 ) : unlocked ? (
                   <button
                     type="button"
                     onClick={() => apply(job)}
-                    className="inline-flex h-8 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+                    className="inline-flex h-8 w-full items-center justify-center rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
                   >
                     Apply Now
                   </button>
                 ) : (
                   <Link
                     href={firstMissingFlow ? `/candidate/flows/${firstMissingFlow.id}` : "/candidate/browse"}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
                   >
-                    <Lock className="h-3.5 w-3.5" />
-                    Locked — Complete {firstMissingFlow?.title || missingBadges[0]} to unlock
-                  </Link>
-                )}
-              </div>
-
-              <p className="text-[13px] text-[var(--text-muted)]">{job.description}</p>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {reqBadges.map((b) => {
-                  const has = earnedBadges.has(b);
-                  return (
-                    <span
-                      key={b}
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                        has
-                          ? "bg-[#27A644]/15 text-[#27A644]"
-                          : "border border-[var(--border)] text-[var(--text-muted)]"
-                      }`}
-                    >
-                      {b} {has ? "✓" : "Required"}
+                    <Lock className="h-3 w-3 shrink-0" />
+                    <span className="truncate">
+                      Earn {firstMissingFlow?.title || missingBadges[0]}
                     </span>
-                  );
-                })}
-                {(job.required_tags || []).map((t) => (
-                  <span
-                    key={t}
-                    className="rounded-[5px] border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-faint)]"
-                  >
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </div>
+                  </Link>
+                )
+              }
+            />
           );
         })}
       </div>

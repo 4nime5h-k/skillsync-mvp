@@ -2,7 +2,22 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, ExternalLink, Lock, Mail, MessageSquare, Phone, Star, X } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  Check,
+  Copy,
+  ExternalLink,
+  LayoutGrid,
+  List,
+  Lock,
+  Mail,
+  MessageSquare,
+  Phone,
+  Search,
+  Star,
+  X,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { BadgeEmblem } from "@/components/badge-emblem";
 
@@ -55,6 +70,10 @@ export default function RecruiterPipelinePage() {
   const [noteSaved, setNoteSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [jobFilter, setJobFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [referredOnly, setReferredOnly] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<"board" | "table">("board");
 
   const load = async () => {
     const supabase = createClient();
@@ -167,78 +186,288 @@ export default function RecruiterPipelinePage() {
 
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading Kanban pipeline...</p>;
 
+  const distinctJobs = Array.from(
+    new Map(
+      apps
+        .filter((a) => a.jobs?.title)
+        .map((a) => [a.job_id, { id: a.job_id, title: a.jobs!.title }])
+    ).values()
+  );
+
+  const filteredApps = apps.filter((a) => {
+    if (jobFilter !== "all" && a.job_id !== jobFilter) return false;
+    if (referredOnly && !a.is_referred) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const name = (a.profiles?.full_name || "").toLowerCase();
+      const uname = (a.profiles?.username || "").toLowerCase();
+      const roleTitle = (a.jobs?.title || "").toLowerCase();
+      if (!name.includes(q) && !uname.includes(q) && !roleTitle.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const nextStageOf = (s: Stage): Stage | null => {
+    const order: Stage[] = ["applied", "shortlisted", "interview", "offered", "hired"];
+    const idx = order.indexOf(s);
+    if (idx === -1 || idx === order.length - 1) return null;
+    return order[idx + 1];
+  };
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Hiring Pipeline</h1>
-        <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-          ★ Expert Referred candidates are pinned to the top, followed by highest Keyword Match %. Click any card to inspect proofs.
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Hiring Pipeline (ATS)</h1>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+            ★ Expert Referred candidates are pinned at the top, followed by highest Match %. Click any card to inspect proofs &amp; private contact details.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode("board")}
+            className={`inline-flex h-7 items-center gap-1 rounded-[6px] px-2.5 text-[12px] font-medium ${
+              viewMode === "board"
+                ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" /> Board
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("table")}
+            className={`inline-flex h-7 items-center gap-1 rounded-[6px] px-2.5 text-[12px] font-medium ${
+              viewMode === "table"
+                ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            <List className="h-3.5 w-3.5" /> List
+          </button>
+        </div>
       </div>
 
-      {/* Horizontal Kanban Board */}
-      <div className="flex gap-3 overflow-x-auto pb-4">
-        {STAGES.map((col) => {
-          const colApps = apps
-            .filter((a) => a.stage === col.id)
-            .sort((a, b) => {
-              if (a.is_referred !== b.is_referred) return a.is_referred ? -1 : 1;
-              if (a.match_score !== b.match_score) return b.match_score - a.match_score;
-              return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
-            });
-
+      {/* Funnel Summary Strip */}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {STAGES.map((st) => {
+          const count = filteredApps.filter((a) => a.stage === st.id).length;
           return (
             <div
-              key={col.id}
-              className="flex min-h-[420px] w-[260px] shrink-0 flex-col rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3"
+              key={st.id}
+              className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
             >
-              <div className="mb-3 flex items-center justify-between px-1">
-                <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                  {col.label}
-                </span>
-                <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                  {colApps.length}
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {colApps.length === 0 ? (
-                  <p className="py-8 text-center text-[11px] text-[var(--text-faint)]">
-                    No candidates
-                  </p>
-                ) : (
-                  colApps.map((app) => (
-                    <button
-                      key={app.id}
-                      type="button"
-                      onClick={() => openDrawer(app)}
-                      className="block w-full rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3 text-left transition duration-150 hover:border-[var(--border-strong)]"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        {app.is_referred && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#5E6AD2]/15 px-2 py-0.5 text-[10px] font-medium text-[#5E6AD2]">
-                            <Star className="h-2.5 w-2.5" /> Referred
-                          </span>
-                        )}
-                        <span className="ml-auto rounded-[5px] border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
-                          {app.match_score}% Match
-                        </span>
-                      </div>
-
-                      <p className="mt-2 truncate text-[13px] font-semibold text-[var(--text)]">
-                        {app.profiles?.full_name || app.profiles?.username}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
-                        {app.jobs?.title}
-                      </p>
-                    </button>
-                  ))
-                )}
-              </div>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">{st.label}</p>
+              <p className="mt-0.5 font-mono text-[18px] font-semibold">{count}</p>
             </div>
           );
         })}
       </div>
+
+      {/* ATS Filter Bar */}
+      <div className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3">
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search candidate or role..."
+            className="h-8 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 text-[12px] outline-none"
+          />
+        </div>
+
+        <select
+          value={jobFilter}
+          onChange={(e) => setJobFilter(e.target.value)}
+          className="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px] outline-none"
+        >
+          <option value="all">All Roles ({apps.length})</option>
+          {distinctJobs.map((j) => (
+            <option key={j.id} value={j.id}>
+              {j.title}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          onClick={() => setReferredOnly((v) => !v)}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-[6px] border px-3 text-[12px] font-medium transition ${
+            referredOnly
+              ? "border-[#5E6AD2] bg-[#5E6AD2]/15 text-[#5E6AD2]"
+              : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
+          }`}
+        >
+          <Star className="h-3.5 w-3.5" /> ★ Referred Only
+        </button>
+      </div>
+
+      {viewMode === "board" ? (
+        /* Horizontal Kanban Board */
+        <div className="flex gap-3 overflow-x-auto pb-4">
+          {STAGES.map((col) => {
+            const colApps = filteredApps
+              .filter((a) => a.stage === col.id)
+              .sort((a, b) => {
+                if (a.is_referred !== b.is_referred) return a.is_referred ? -1 : 1;
+                if (a.match_score !== b.match_score) return b.match_score - a.match_score;
+                return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+              });
+
+            return (
+              <div
+                key={col.id}
+                className="flex min-h-[420px] w-[275px] shrink-0 flex-col rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3"
+              >
+                <div className="mb-3 flex items-center justify-between px-1">
+                  <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    {col.label}
+                  </span>
+                  <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                    {colApps.length}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {colApps.length === 0 ? (
+                    <p className="py-8 text-center text-[11px] text-[var(--text-faint)]">
+                      No candidates
+                    </p>
+                  ) : (
+                    colApps.map((app) => {
+                      const candName = app.profiles?.full_name || app.profiles?.username || "Candidate";
+                      const initials = candName
+                        .split(" ")
+                        .map((x) => x[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase();
+                      const badgeCount = (badgesByUser[app.candidate_id] || []).length;
+                      const nextStage = nextStageOf(app.stage);
+
+                      return (
+                        <div
+                          key={app.id}
+                          className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)] p-3 transition duration-150 hover:border-[var(--border-strong)]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openDrawer(app)}
+                            className="block w-full text-left"
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              {app.is_referred ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#5E6AD2]/15 px-2 py-0.5 text-[10px] font-medium text-[#5E6AD2]">
+                                  <Star className="h-2.5 w-2.5" /> Referred
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#27A644]">
+                                  <Award className="h-3 w-3" /> {badgeCount} badge{badgeCount === 1 ? "" : "s"}
+                                </span>
+                              )}
+                              <span className="rounded-[5px] border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text)]">
+                                {app.match_score}%
+                              </span>
+                            </div>
+
+                            <div className="mt-2.5 flex items-center gap-2.5">
+                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] font-mono text-[10px] font-semibold">
+                                {initials}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate text-[13px] font-semibold text-[var(--text)]">
+                                  {candName}
+                                </p>
+                                <p className="truncate text-[11px] text-[var(--text-muted)]">
+                                  {app.jobs?.title}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-[var(--surface)]">
+                              <div
+                                className="h-full rounded-full bg-[#27A644]"
+                                style={{ width: `${Math.min(100, app.match_score)}%` }}
+                              />
+                            </div>
+                          </button>
+
+                          {nextStage && (
+                            <div className="mt-2.5 flex items-center justify-between border-t border-[var(--border)] pt-2">
+                              <span className="font-mono text-[10px] text-[var(--text-faint)]">
+                                {new Date(app.updated_at).toLocaleDateString()}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => moveStage(app, nextStage)}
+                                className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+                              >
+                                Advance <ArrowRight className="h-2.5 w-2.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* ATS List / Table View */
+        <div className="overflow-x-auto rounded-[12px] border border-[var(--border)] bg-[var(--surface)]">
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-[var(--border)] bg-[var(--bg)] text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <tr>
+                <th className="px-4 py-3">Candidate</th>
+                <th className="px-4 py-3">Role</th>
+                <th className="px-4 py-3">Stage</th>
+                <th className="px-4 py-3">Badges</th>
+                <th className="px-4 py-3">Match</th>
+                <th className="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {filteredApps.map((app) => (
+                <tr key={app.id} className="hover:bg-[var(--surface-hover)]/50">
+                  <td className="px-4 py-3 font-medium">
+                    <div className="flex items-center gap-2">
+                      <span>{app.profiles?.full_name || app.profiles?.username}</span>
+                      {app.is_referred && (
+                        <span className="rounded-full bg-[#5E6AD2]/15 px-2 py-0.5 text-[10px] font-medium text-[#5E6AD2]">
+                          ★ Referred
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-[var(--text-muted)]">{app.jobs?.title}</td>
+                  <td className="px-4 py-3 font-mono text-[11px] uppercase">{app.stage}</td>
+                  <td className="px-4 py-3 font-mono text-[12px]">
+                    {(badgesByUser[app.candidate_id] || []).length}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[12px] font-semibold text-[#27A644]">
+                    {app.match_score}%
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => openDrawer(app)}
+                      className="rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[12px] font-medium hover:border-[var(--border-strong)]"
+                    >
+                      Inspect
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Right-Side Slide-Over Drawer (480px-560px) */}
       {selected && (

@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Coins, Edit3, Plus, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { Edit3, Plus, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { OpenProject, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
+import { OpenProjectCard } from "@/components/open-project-card";
 
 export default function RecruiterOpenProjectsPage() {
   const [projects, setProjects] = useState<OpenProject[]>([]);
@@ -18,9 +20,7 @@ export default function RecruiterOpenProjectsPage() {
   const [creditsReward, setCreditsReward] = useState(120);
   const [description, setDescription] = useState("");
   const [resourceUrl, setResourceUrl] = useState("");
-  const [buildGuideText, setBuildGuideText] = useState(
-    "1. Clone starter or initialize Next.js + TypeScript\n2. Build core feature & tests\n3. Deploy live on Vercel & submit GitHub + Live URL"
-  );
+  const [buildGuideText, setBuildGuideText] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -41,21 +41,6 @@ export default function RecruiterOpenProjectsPage() {
     });
   }, []);
 
-  const openCreate = () => {
-    setEditingId(null);
-    setTitle("");
-    setTrack(TRACK_OPTIONS[0].id);
-    setLevel("advanced");
-    setCreditsReward(120);
-    setDescription("");
-    setResourceUrl("");
-    setBuildGuideText(
-      "1. Clone starter or initialize Next.js + TypeScript\n2. Build core feature & tests\n3. Deploy live on Vercel & submit GitHub + Live URL"
-    );
-    setTags([]);
-    setDrawerOpen(true);
-  };
-
   const openEdit = (p: OpenProject) => {
     setEditingId(p.id);
     setTitle(p.title);
@@ -71,57 +56,27 @@ export default function RecruiterOpenProjectsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingId) return;
     setSaving(true);
     const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const cleanSlug =
-      title
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "") +
-      "-" +
-      Date.now().toString().slice(-4);
-
     const buildGuide = buildGuideText
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
 
-    if (editingId) {
-      await supabase
-        .from("open_projects")
-        .update({
-          title: title.trim(),
-          track,
-          level,
-          credits_reward: Number(creditsReward) || 100,
-          description: description.trim(),
-          resource_url: resourceUrl.trim(),
-          build_guide: buildGuide,
-          tags,
-          is_recruiter_designed: true,
-        })
-        .eq("id", editingId);
-    } else {
-      await supabase.from("open_projects").insert({
-        author_id: user.id,
-        is_recruiter_designed: true,
+    await supabase
+      .from("open_projects")
+      .update({
         title: title.trim(),
-        slug: cleanSlug,
         track,
         level,
         credits_reward: Number(creditsReward) || 100,
         description: description.trim(),
-        resource_url: resourceUrl.trim(),
+        resource_url: resourceUrl.trim() || null,
         build_guide: buildGuide,
         tags,
-      });
-    }
+      })
+      .eq("id", editingId);
 
     setSaving(false);
     setDrawerOpen(false);
@@ -131,119 +86,107 @@ export default function RecruiterOpenProjectsPage() {
   const handleDelete = async (id: string) => {
     const supabase = createClient();
     await supabase.from("open_projects").delete().eq("id", id);
-    await load();
+    setProjects((prev) => prev.filter((p) => p.id !== id));
   };
 
   if (loading) {
-    return <p className="text-[13px] text-[var(--text-muted)]">Loading hiring challenges...</p>;
+    return <p className="text-[13px] text-[var(--text-muted)]">Loading open challenges...</p>;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
-            Open Hiring Challenges ({projects.length})
+            Recruiter Open Challenges
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            Publish real-world take-home challenges. Projects you sponsor are highlighted in Gold across SkillSync.
+            Hiring challenges you publish are highlighted in{" "}
+            <span className="font-medium text-[#F59E0B]">Recruiter Gold</span> for candidates.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
+        <Link
+          href="/recruiter/open-projects/new"
+          target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
         >
           <Plus className="h-3.5 w-3.5" /> New Hiring Challenge
-        </button>
+        </Link>
       </div>
 
       {projects.length === 0 ? (
-        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-[13px] text-[var(--text-muted)]">
-          No recruiter-sponsored challenges yet. Click &ldquo;New Hiring Challenge&rdquo; to publish one.
+        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+          <p className="text-[14px] font-medium">No hiring challenges yet</p>
+          <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+            Create your first open challenge to scout candidates by real shipped builds.
+          </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => (
-            <div
+            <OpenProjectCard
               key={p.id}
-              className="flex flex-col justify-between gap-3 rounded-[12px] border border-[#F59E0B]/50 bg-[var(--surface)] p-4 sm:flex-row sm:items-center"
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-semibold">{p.title}</span>
-                  <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#F59E0B]">
-                    Sponsored by Recruiter
-                  </span>
-                  <span className="rounded-full border border-[var(--border)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                    {p.level === "advanced" ? "Advanced" : "Basic"}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/15 px-2 py-0.5 font-mono text-[11px] text-[#10B981]">
-                    <Coins className="h-3 w-3" /> +{p.credits_reward} Credits
-                  </span>
+              project={p}
+              footer={
+                <div className="flex w-full items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(p)}
+                    className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                  >
+                    <Edit3 className="h-3 w-3" /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(p.id)}
+                    className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#EF4444]/30 px-2.5 text-[12px] text-[#EF4444] hover:bg-[#EF4444]/10"
+                  >
+                    <Trash2 className="h-3 w-3" /> Delete
+                  </button>
                 </div>
-                <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-                  {p.track} · {(p.tags || []).join(", ")}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openEdit(p)}
-                  className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-[12px] font-medium"
-                >
-                  <Edit3 className="h-3 w-3" /> Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(p.id)}
-                  className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
-                >
-                  <Trash2 className="h-3 w-3" /> Remove
-                </button>
-              </div>
-            </div>
+              }
+            />
           ))}
         </div>
       )}
 
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[1px]">
-          <div className="h-full w-full max-w-[540px] overflow-y-auto border-l border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
-            <div className="flex items-center justify-between border-b border-[var(--border)] pb-4">
-              <h2 className="text-[18px] font-semibold">
-                {editingId ? "Edit Hiring Challenge" : "Create Recruiter Hiring Challenge"}
-              </h2>
+          <div className="flex h-full w-full max-w-lg flex-col border-l border-[var(--border)] bg-[var(--bg)] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+              <h2 className="text-[16px] font-semibold">Edit Hiring Challenge</h2>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="rounded-[6px] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-
-            <form onSubmit={handleSave} className="mt-5 space-y-4">
+            <form onSubmit={handleSave} className="flex-1 space-y-4 overflow-y-auto p-5">
               <div>
-                <label className="mb-1 block text-[12px] font-medium">Challenge Title</label>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-muted)]">
+                  Title
+                </label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px]"
                 />
               </div>
-
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-[12px] font-medium">Track</label>
+                  <label className="mb-1 block text-[12px] font-medium text-[var(--text-muted)]">
+                    Track
+                  </label>
                   <select
                     value={track}
                     onChange={(e) => setTrack(e.target.value)}
-                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px]"
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 text-[12px]"
                   >
                     {TRACK_OPTIONS.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -253,82 +196,84 @@ export default function RecruiterOpenProjectsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-[12px] font-medium">Level</label>
+                  <label className="mb-1 block text-[12px] font-medium text-[var(--text-muted)]">
+                    Level
+                  </label>
                   <select
                     value={level}
                     onChange={(e) => setLevel(e.target.value as "basic" | "advanced")}
-                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px]"
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 text-[12px]"
                   >
                     <option value="basic">Basic</option>
                     <option value="advanced">Advanced</option>
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-[12px] font-medium">Credits Reward</label>
+                  <label className="mb-1 block text-[12px] font-medium text-[var(--text-muted)]">
+                    Credits
+                  </label>
                   <input
                     type="number"
-                    min={10}
-                    max={500}
                     value={creditsReward}
                     onChange={(e) => setCreditsReward(Number(e.target.value))}
-                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-[12px]"
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-[13px]"
                   />
                 </div>
               </div>
-
               <div>
-                <label className="mb-1 block text-[12px] font-medium">Description</label>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-muted)]">
+                  Description
+                </label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-2.5 text-[13px] outline-none"
+                  className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-3 text-[13px]"
                 />
               </div>
-
               <div>
-                <label className="mb-1 block text-[12px] font-medium">
-                  Expected Build Flow (One step per line)
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-muted)]">
+                  Build Guide (one per line)
                 </label>
                 <textarea
                   rows={4}
-                  required
                   value={buildGuideText}
                   onChange={(e) => setBuildGuideText(e.target.value)}
-                  className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-2.5 font-mono text-[12px] outline-none"
+                  className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-3 font-mono text-[12px]"
                 />
               </div>
-
               <div>
-                <label className="mb-1 block text-[12px] font-medium">Reference URL (Optional)</label>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-muted)]">
+                  Reference URL
+                </label>
                 <input
                   type="url"
                   value={resourceUrl}
                   onChange={(e) => setResourceUrl(e.target.value)}
-                  className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[12px]"
+                  className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px]"
                 />
               </div>
-
               <div>
-                <label className="mb-1.5 block text-[12px] font-medium">Skill Tags</label>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-muted)]">
+                  Tags
+                </label>
                 <TagPicker selected={tags} onChange={setTags} />
               </div>
-
-              <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className="h-9 rounded-[6px] border border-[var(--border)] px-3.5 text-[13px] text-[var(--text-muted)]"
+                  className="h-8 rounded-[6px] border border-[var(--border)] px-3 text-[12px]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-9 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+                  className="h-8 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[12px] font-medium text-[var(--btn-primary-fg)]"
                 >
-                  {saving ? "Saving..." : "Publish Challenge"}
+                  {saving ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>

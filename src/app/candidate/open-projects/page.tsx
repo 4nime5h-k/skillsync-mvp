@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Coins, ExternalLink, Layers, X } from "lucide-react";
+import { CheckCircle2, ExternalLink, Layers, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { awardCreditsAndStreak } from "@/lib/credits";
 import { OpenProject } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
+import { OpenProjectCard } from "@/components/open-project-card";
 
 interface OpenSub {
   id: string;
@@ -22,6 +23,7 @@ export default function OpenProjectsPage() {
   const [projects, setProjects] = useState<OpenProject[]>([]);
   const [submissions, setSubmissions] = useState<OpenSub[]>([]);
   const [levelFilter, setLevelFilter] = useState<string>("all");
+  const [originFilter, setOriginFilter] = useState<"all" | "recruiter" | "expert">("all");
   const [selectedTag, setSelectedTag] = useState<string>("All");
   const [selectedProject, setSelectedProject] = useState<OpenProject | null>(null);
   const [subUrl, setSubUrl] = useState("");
@@ -122,8 +124,12 @@ export default function OpenProjectsPage() {
   const visible = projects.filter((p) => {
     const normalizedLevel = p.level === "advanced" ? "advanced" : "basic";
     const levelOk = levelFilter === "all" || normalizedLevel === levelFilter;
+    const originOk =
+      originFilter === "all" ||
+      (originFilter === "recruiter" && Boolean(p.is_recruiter_designed)) ||
+      (originFilter === "expert" && Boolean(p.is_expert_designed));
     const tagOk = selectedTag === "All" || (p.tags || []).includes(selectedTag);
-    return levelOk && tagOk;
+    return levelOk && originOk && tagOk;
   });
 
   return (
@@ -134,29 +140,58 @@ export default function OpenProjectsPage() {
             Open Projects ({projects.length})
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            Pick any standalone build challenge on your own, follow the expected build flow (e.g. Next.js + Supabase + Vercel), and earn SkillSync Credits.
+            Pick any standalone build challenge on your own, follow the expected build flow, and earn SkillSync Credits.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {[
-            ["all", "All Levels"],
-            ["basic", "Basic"],
-            ["advanced", "Advanced"],
-          ].map(([lvl, label]) => (
-            <button
-              key={lvl}
-              type="button"
-              onClick={() => setLevelFilter(lvl)}
-              className={`rounded-[6px] border px-2.5 py-1 font-mono text-[11px] transition ${
-                levelFilter === lvl
-                  ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
-                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            {(
+              [
+                ["all", "All Sources"],
+                ["recruiter", "Recruiter Published"],
+                ["expert", "Expert Designed"],
+              ] as const
+            ).map(([orig, label]) => (
+              <button
+                key={orig}
+                type="button"
+                onClick={() => setOriginFilter(orig)}
+                className={`rounded-[6px] border px-2.5 py-1 font-mono text-[11px] transition ${
+                  originFilter === orig
+                    ? orig === "recruiter"
+                      ? "border-[#F59E0B] bg-[#F59E0B]/15 text-[#F59E0B]"
+                      : orig === "expert"
+                      ? "border-[#D946EF] bg-[#D946EF]/15 text-[#D946EF]"
+                      : "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1">
+            {[
+              ["all", "All Levels"],
+              ["basic", "Basic"],
+              ["advanced", "Advanced"],
+            ].map(([lvl, label]) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => setLevelFilter(lvl)}
+                className={`rounded-[6px] border px-2.5 py-1 font-mono text-[11px] transition ${
+                  levelFilter === lvl
+                    ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -183,78 +218,30 @@ export default function OpenProjectsPage() {
         {visible.map((p) => {
           const sub = submissions.find((s) => s.project_id === p.id);
           return (
-            <div
+            <OpenProjectCard
               key={p.id}
-              className={`flex flex-col justify-between rounded-[12px] border bg-[var(--surface)] p-5 ${
-                p.is_expert_designed
-                  ? "border-[#D946EF]/50"
-                  : p.is_recruiter_designed
-                  ? "border-[#F59E0B]/50"
-                  : "border-[var(--border)]"
-              }`}
-            >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase ${
-                        p.level === "advanced"
-                          ? "border-[#D946EF]/40 bg-[#D946EF]/10 text-[#D946EF]"
-                          : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
-                      }`}
-                    >
-                      {p.level === "advanced" ? "Advanced" : "Basic"}
+              project={p}
+              footer={
+                <div className="flex items-center justify-between gap-2">
+                  {sub ? (
+                    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#27A644]">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Submitted (+{sub.credits_awarded} cr)
                     </span>
-                    {p.is_expert_designed && (
-                      <span className="rounded-full border border-[#D946EF]/40 bg-[#D946EF]/15 px-2 py-0.5 text-[10px] font-medium text-[#D946EF]">
-                        Designed by Expert Validator
-                      </span>
-                    )}
-                    {p.is_recruiter_designed && (
-                      <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2 py-0.5 text-[10px] font-medium text-[#F59E0B]">
-                        Sponsored by Recruiter
-                      </span>
-                    )}
-                  </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#10B981]">
-                    <Coins className="h-3 w-3" /> +{p.credits_reward} Credits
-                  </span>
-                </div>
-                <h2 className="mt-3 text-[15px] font-semibold">{p.title}</h2>
-                <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
-                  {p.description}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-1">
-                  {(p.tags || []).map((t) => (
-                    <span
-                      key={t}
-                      className="rounded-[4px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
-                    >
-                      {t}
+                  ) : (
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-faint)]">
+                      <Layers className="h-3 w-3" /> Self-selected
                     </span>
-                  ))}
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openDrawer(p)}
+                    className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+                  >
+                    {sub ? "Update" : "Build & Claim"}
+                  </button>
                 </div>
-              </div>
-
-              <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-                {sub ? (
-                  <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#27A644]">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Submitted (+{sub.credits_awarded} cr)
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-faint)]">
-                    <Layers className="h-3 w-3" /> Self-selected
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => openDrawer(p)}
-                  className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
-                >
-                  {sub ? "Update" : "Build & Claim"}
-                </button>
-              </div>
-            </div>
+              }
+            />
           );
         })}
       </div>

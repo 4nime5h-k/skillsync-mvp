@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowBigDown,
   ArrowBigUp,
   Award,
+  Check,
   Coins,
   ExternalLink,
   Flame,
@@ -14,7 +16,9 @@ import {
   Plus,
   Search,
   Send,
+  Share2,
   Sparkles,
+  TrendingUp,
   Trophy,
   X,
 } from "lucide-react";
@@ -22,6 +26,7 @@ import { createClient } from "@/lib/supabase/client";
 import { awardCreditsAndStreak } from "@/lib/credits";
 import { Profile, UserRole, roleLabel } from "@/lib/types";
 import { TagPicker } from "./tag-picker";
+import { ExpandableText } from "./expandable-text";
 
 interface CommunityRow {
   id: string;
@@ -80,6 +85,14 @@ function getRankTier(score: number) {
   return { label: "Builder", cls: "text-[#10B981]" };
 }
 
+function timeAgo(iso: string): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return "just now";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return `${Math.floor(diffSec / 86400)}d ago`;
+}
+
 export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
   const router = useRouter();
   const [me, setMe] = useState<Profile | null>(null);
@@ -92,9 +105,11 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
 
   const [selectedSlug, setSelectedSlug] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"hot" | "new" | "top">("hot");
   const [feedFilter, setFeedFilter] = useState<"all" | "showcase" | "question" | "top">("all");
   const [openCommentsPostId, setOpenCommentsPostId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState("");
+  const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
 
   // Post composer modal
   const [composerOpen, setComposerOpen] = useState(false);
@@ -127,7 +142,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
         .from("community_posts")
         .select("*, communities(slug, name), profiles:author_id(id, full_name, username, role, credits, streak_days)")
         .order("created_at", { ascending: false })
-        .limit(60),
+        .limit(80),
       supabase
         .from("community_comments")
         .select("id, post_id, body, created_at, profiles:author_id(full_name, username, role)")
@@ -194,26 +209,28 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleUpvote = async (post: PostRow) => {
+  const toggleVote = async (post: PostRow, dir: 1 | -1) => {
     if (!me) return;
     const supabase = createClient();
     const hasUpvoted = myUpvotes.has(post.id);
-    const nextCount = Math.max(0, post.upvotes_count + (hasUpvoted ? -1 : 1));
 
-    if (hasUpvoted) {
+    if (dir === 1 && !hasUpvoted) {
+      await supabase.from("community_upvotes").insert({ post_id: post.id, user_id: me.id });
+      await supabase
+        .from("community_posts")
+        .update({ upvotes_count: post.upvotes_count + 1 })
+        .eq("id", post.id);
+    } else if (hasUpvoted) {
       await supabase
         .from("community_upvotes")
         .delete()
         .eq("post_id", post.id)
         .eq("user_id", me.id);
-    } else {
-      await supabase.from("community_upvotes").insert({ post_id: post.id, user_id: me.id });
+      await supabase
+        .from("community_posts")
+        .update({ upvotes_count: Math.max(0, post.upvotes_count - 1) })
+        .eq("id", post.id);
     }
-
-    await supabase
-      .from("community_posts")
-      .update({ upvotes_count: nextCount })
-      .eq("id", post.id);
 
     await load();
   };
@@ -267,13 +284,14 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
   };
 
   if (loading) {
-    return <p className="text-[13px] text-[var(--text-muted)]">Loading community...</p>;
+    return <p className="text-[13px] text-[var(--text-muted)]">Loading Reddit-style community...</p>;
   }
 
   const q = searchQuery.trim().toLowerCase();
   const filteredCommunities = communities.filter(
     (c) => !q || c.name.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)
   );
+  const activeCommunity = communities.find((c) => c.slug === selectedSlug) || null;
 
   const visiblePosts = posts
     .filter((p) => selectedSlug === "all" || p.communities?.slug === selectedSlug)
@@ -290,114 +308,189 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
         p.body.toLowerCase().includes(q) ||
         p.communities?.name.toLowerCase().includes(q) ||
         (p.tags || []).some((t) => t.toLowerCase().includes(q))
-    );
-
-  const roleBannerText =
-    currentRole === "candidate"
-      ? "Network with peers in domain channels (c/uiux, c/frontend, c/cybersecurity), share builds for +5 Credits, and climb the Leaderboard."
-      : currentRole === "expert"
-      ? "Spot top builders in domain communities, review their showcases, and message standout candidates directly."
-      : "Discover high-ranking, verified builders in real time. Filter top talent by domain channel and message them directly.";
+    )
+    .sort((a, b) => {
+      if (sortBy === "top") return b.upvotes_count - a.upvotes_count;
+      if (sortBy === "new") {
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      }
+      // Hot = upvotes + comments weighted by recency
+      const aScore = a.upvotes_count * 2 + (commentsByPost[a.id]?.length || 0);
+      const bScore = b.upvotes_count * 2 + (commentsByPost[b.id]?.length || 0);
+      return bScore - aScore || new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
 
   const myRankIdx = me ? leaderboard.findIndex((l) => l.id === me.id) : -1;
 
   return (
-    <div className="space-y-5">
-      {/* Header + Search */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">Community</h1>
-          <p className="mt-1 text-[13px] text-[var(--text-muted)]">{roleBannerText}</p>
+    <div className="space-y-4">
+      {/* Reddit-Style Top Search & Create Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#FF4500]/15 font-mono text-[13px] font-bold text-[#FF4500]">
+            c/
+          </span>
+          <div>
+            <h1 className="text-[17px] font-semibold leading-tight">
+              {activeCommunity ? activeCommunity.name : "SkillSync Community"}
+            </h1>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {activeCommunity
+                ? activeCommunity.description
+                : "Reddit-style domain channels for peer networking, expert reviews & recruiter scouting."}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search c/communities or posts..."
-              className="h-8 w-56 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none focus:border-[var(--accent)] sm:w-64"
+              placeholder="Search SkillSync c/channels..."
+              className="h-8 w-56 rounded-full border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 text-[12px] outline-none focus:border-[var(--accent)] sm:w-64"
             />
           </div>
           <button
             type="button"
             onClick={() => setComposerOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--btn-primary-bg)] px-4 text-[12px] font-medium text-[var(--btn-primary-fg)]"
           >
             <Plus className="h-3.5 w-3.5" /> Create Post
           </button>
         </div>
       </div>
 
-      {/* 3-Column Reddit Layout */}
-      <div className="grid gap-5 lg:grid-cols-[220px_1fr_290px]">
-        {/* Left: Communities Directory */}
-        <aside className="space-y-1.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3 self-start">
-          <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
-            Channels
-          </p>
-          <button
-            type="button"
-            onClick={() => setSelectedSlug("all")}
-            className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium transition ${
-              selectedSlug === "all"
-                ? "bg-[var(--surface-hover)] text-[var(--text)]"
-                : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5" /> All Communities
-          </button>
-          {filteredCommunities.map((c) => (
+      {/* Reddit 3-Column Layout */}
+      <div className="grid gap-5 lg:grid-cols-[225px_1fr_300px]">
+        {/* Left Navigation Rail */}
+        <aside className="space-y-4 self-start rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3">
+          <div className="space-y-0.5">
+            <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+              Feeds
+            </p>
             <button
-              key={c.id}
               type="button"
               onClick={() => {
-                setSelectedSlug(c.slug);
-                setPostCommunityId(c.id);
+                setSelectedSlug("all");
+                setSortBy("hot");
+                setFeedFilter("all");
               }}
-              className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium transition ${
-                selectedSlug === c.slug
+              className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium ${
+                selectedSlug === "all" && feedFilter === "all"
                   ? "bg-[var(--surface-hover)] text-[var(--text)]"
                   : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
               }`}
             >
-              <Hash className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-              <span className="truncate">{c.name}</span>
+              <Sparkles className="h-3.5 w-3.5" /> Home Feed
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSlug("all");
+                setSortBy("top");
+                setFeedFilter("top");
+              }}
+              className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium ${
+                feedFilter === "top"
+                  ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                  : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+              }`}
+            >
+              <TrendingUp className="h-3.5 w-3.5" /> Popular &amp; Top Builders
+            </button>
+          </div>
+
+          <div className="space-y-0.5 border-t border-[var(--border)] pt-3">
+            <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+              Communities
+            </p>
+            {filteredCommunities.map((c) => {
+              const count = posts.filter((p) => p.communities?.slug === c.slug).length;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSlug(c.slug);
+                    setPostCommunityId(c.id);
+                    setFeedFilter("all");
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium transition ${
+                    selectedSlug === c.slug
+                      ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                      : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                  }`}
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <Hash className="h-3.5 w-3.5 shrink-0 text-[#FF4500]" />
+                    <span className="truncate">{c.name}</span>
+                  </span>
+                  {count > 0 && (
+                    <span className="font-mono text-[10px] text-[var(--text-faint)]">{count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </aside>
 
-        {/* Center: Feed */}
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                ["all", "All Posts"],
-                ["showcase", "Showcases"],
-                ["question", "Questions"],
-                ["top", "Top Ranked Builders"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setFeedFilter(id)}
-                className={`rounded-[6px] border px-2.5 py-1 text-[12px] font-medium transition ${
-                  feedFilter === id
-                    ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        {/* Center Reddit Feed */}
+        <div className="space-y-3">
+          {/* Sort & Flair Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  ["hot", "Hot"],
+                  ["new", "New"],
+                  ["top", "Top"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSortBy(id)}
+                  className={`rounded-full px-3 py-1 text-[12px] font-medium transition ${
+                    sortBy === id
+                      ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  ["all", "All"],
+                  ["showcase", "Showcases"],
+                  ["question", "Questions"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setFeedFilter(id)}
+                  className={`rounded-[6px] border px-2.5 py-0.5 font-mono text-[11px] transition ${
+                    feedFilter === id
+                      ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                      : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {visiblePosts.length === 0 ? (
             <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-[13px] text-[var(--text-muted)]">
-              No posts in this channel yet. Be the first to share a build or start a discussion!
+              No posts here yet. Click <strong>Create Post</strong> to start the discussion!
             </div>
           ) : (
             <div className="space-y-3">
@@ -410,7 +503,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                 return (
                   <article
                     key={post.id}
-                    className={`flex gap-3 rounded-[12px] border bg-[var(--surface)] p-4 ${
+                    className={`rounded-[12px] border bg-[var(--surface)] p-4 transition hover:border-[var(--border-strong)] ${
                       author?.role === "expert"
                         ? "border-[#D946EF]/45"
                         : author?.role === "recruiter"
@@ -418,161 +511,185 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                         : "border-[var(--border)]"
                     }`}
                   >
-                    {/* Upvote Column */}
-                    <div className="flex flex-col items-center gap-1 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => toggleUpvote(post)}
-                        aria-label="Upvote post"
-                        className={`rounded-[6px] p-1 transition ${
-                          upvoted
-                            ? "bg-[var(--accent)]/15 text-[var(--accent)]"
-                            : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-                        }`}
-                      >
-                        <ArrowBigUp className="h-5 w-5" />
-                      </button>
-                      <span className="font-mono text-[12px] font-semibold">
-                        {post.upvotes_count}
+                    {/* Post Header Meta */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                      <span className="font-mono font-semibold text-[var(--text)]">
+                        {post.communities?.name || "c/general"}
+                      </span>
+                      <span>•</span>
+                      <span>Posted by</span>
+                      {author && (
+                        <Link
+                          href={`/u/${author.username}`}
+                          target="_blank"
+                          className="font-medium text-[var(--text-secondary)] hover:underline"
+                        >
+                          u/{author.username}
+                        </Link>
+                      )}
+                      {author && (
+                        <span
+                          className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                            author.role === "expert"
+                              ? "border-[#D946EF]/40 bg-[#D946EF]/15 text-[#D946EF]"
+                              : author.role === "recruiter"
+                              ? "border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]"
+                              : "border-[var(--border)] bg-[var(--bg)]"
+                          }`}
+                        >
+                          {roleLabel(author.role)}
+                        </span>
+                      )}
+                      {author?.role === "candidate" && (
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#10B981]">
+                          <Coins className="h-3 w-3" /> {author.credits ?? 0}
+                        </span>
+                      )}
+                      <span>•</span>
+                      <span>{timeAgo(post.created_at)}</span>
+                      <span className="ml-auto rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px] uppercase">
+                        {post.post_type.replace("_", " ")}
                       </span>
                     </div>
 
-                    {/* Content */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                        <span className="font-mono font-semibold text-[var(--accent)]">
-                          {post.communities?.name || "c/general"}
-                        </span>
-                        <span>·</span>
-                        {author && (
-                          <Link
-                            href={`/u/${author.username}`}
-                            target="_blank"
-                            className="font-medium text-[var(--text)] hover:underline"
-                          >
-                            {author.full_name || author.username}
-                          </Link>
-                        )}
-                        {author && (
+                    {/* Title & Expandable Body */}
+                    <h2 className="mt-2 text-[16px] font-semibold leading-snug">{post.title}</h2>
+                    {post.body && <ExpandableText text={post.body} lines={3} className="mt-1.5" />}
+
+                    {post.link_url && (
+                      <a
+                        href={post.link_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2 inline-flex items-center gap-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] text-[var(--accent)] hover:border-[var(--accent)]"
+                      >
+                        {post.link_url} <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+
+                    {(post.tags || []).length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1">
+                        {post.tags.map((t) => (
                           <span
-                            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
-                              author.role === "expert"
-                                ? "border-[#D946EF]/40 bg-[#D946EF]/15 text-[#D946EF]"
-                                : author.role === "recruiter"
-                                ? "border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]"
-                                : "border-[var(--border)] bg-[var(--bg)]"
-                            }`}
+                            key={t}
+                            className="rounded-[4px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
                           >
-                            {roleLabel(author.role)}
+                            {t}
                           </span>
-                        )}
-                        {author?.role === "candidate" && (
-                          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#10B981]">
-                            <Coins className="h-3 w-3" /> {author.credits ?? 0}
-                          </span>
-                        )}
-                        <span className="rounded-[4px] border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] uppercase">
-                          {post.post_type.replace("_", " ")}
-                        </span>
+                        ))}
                       </div>
+                    )}
 
-                      <h2 className="mt-1.5 text-[15px] font-semibold">{post.title}</h2>
-                      {post.body && (
-                        <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                          {post.body}
-                        </p>
-                      )}
-
-                      {post.link_url && (
-                        <a
-                          href={post.link_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-2 inline-flex items-center gap-1 text-[12px] text-[var(--accent)] hover:underline"
-                        >
-                          {post.link_url} <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-
-                      {(post.tags || []).length > 0 && (
-                        <div className="mt-2.5 flex flex-wrap gap-1">
-                          {post.tags.map((t) => (
-                            <span
-                              key={t}
-                              className="rounded-[4px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]"
-                            >
-                              {t}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Post Footer Actions */}
-                      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-2.5 text-[12px] text-[var(--text-muted)]">
+                    {/* Reddit Pill Action Bar */}
+                    <div className="mt-3 flex flex-wrap items-center gap-2 pt-1 text-[12px]">
+                      <div className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--bg)]">
                         <button
                           type="button"
-                          onClick={() =>
-                            setOpenCommentsPostId(isCommentsOpen ? null : post.id)
-                          }
-                          className="inline-flex items-center gap-1 hover:text-[var(--text)]"
+                          onClick={() => toggleVote(post, 1)}
+                          aria-label="Upvote"
+                          className={`rounded-l-full p-1.5 transition ${
+                            upvoted ? "text-[#FF4500]" : "text-[var(--text-muted)] hover:text-[#FF4500]"
+                          }`}
                         >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          {postComments.length} Comments
+                          <ArrowBigUp className="h-4 w-4" />
                         </button>
-
-                        {author && author.id !== me?.id && (
-                          <Link
-                            href={`/${currentRole}/messages`}
-                            className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
-                          >
-                            {currentRole === "recruiter"
-                              ? "Scout / Message"
-                              : currentRole === "expert"
-                              ? "Endorse / Message"
-                              : "Network / Message"}
-                          </Link>
-                        )}
+                        <span className="px-1 font-mono text-[11px] font-semibold">
+                          {post.upvotes_count}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleVote(post, -1)}
+                          aria-label="Downvote"
+                          className="rounded-r-full p-1.5 text-[var(--text-muted)] transition hover:text-[#5E6AD2]"
+                        >
+                          <ArrowBigDown className="h-4 w-4" />
+                        </button>
                       </div>
 
-                      {/* Expandable Comments */}
-                      {isCommentsOpen && (
-                        <div className="mt-3 space-y-2.5 border-t border-[var(--border)] pt-3">
-                          {postComments.map((c) => (
-                            <div
-                              key={c.id}
-                              className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-2.5 text-[12px]"
-                            >
-                              <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                                <span className="font-medium text-[var(--text)]">
-                                  {c.profiles?.full_name || c.profiles?.username}
-                                </span>
-                                <span className="font-mono text-[10px]">
-                                  {c.profiles ? roleLabel(c.profiles.role) : ""}
-                                </span>
-                              </div>
-                              <p className="mt-1 text-[var(--text-secondary)]">{c.body}</p>
-                            </div>
-                          ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenCommentsPostId(isCommentsOpen ? null : post.id)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 text-[11px] font-medium text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        {postComments.length} Comments
+                      </button>
 
-                          <div className="flex gap-2">
-                            <input
-                              type="text"
-                              value={commentDraft}
-                              onChange={(e) => setCommentDraft(e.target.value)}
-                              placeholder="Write a comment..."
-                              className="h-8 flex-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px] outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleAddComment(post.id)}
-                              className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
-                            >
-                              <Send className="h-3 w-3" /> Reply
-                            </button>
-                          </div>
-                        </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(window.location.href);
+                          setCopiedPostId(post.id);
+                          setTimeout(() => setCopiedPostId(null), 1500);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text)]"
+                      >
+                        {copiedPostId === post.id ? (
+                          <>
+                            <Check className="h-3 w-3 text-[#27A644]" /> Copied
+                          </>
+                        ) : (
+                          <>
+                            <Share2 className="h-3 w-3" /> Share
+                          </>
+                        )}
+                      </button>
+
+                      {author && author.id !== me?.id && (
+                        <Link
+                          href={`/${currentRole}/messages`}
+                          className="ml-auto inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 text-[11px] font-medium text-[var(--accent)] hover:border-[var(--accent)]"
+                        >
+                          {currentRole === "recruiter"
+                            ? "Scout / Message"
+                            : currentRole === "expert"
+                            ? "Endorse / Message"
+                            : "Message"}
+                        </Link>
                       )}
                     </div>
+
+                    {/* Nested Comments */}
+                    {isCommentsOpen && (
+                      <div className="mt-3 space-y-2.5 border-t border-[var(--border)] pt-3">
+                        {postComments.map((c) => (
+                          <div
+                            key={c.id}
+                            className="border-l-2 border-[var(--border-strong)] bg-[var(--bg)] py-2 pl-3 pr-2.5 text-[12px]"
+                          >
+                            <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                              <span className="font-medium text-[var(--text)]">
+                                u/{c.profiles?.username || "user"}
+                              </span>
+                              <span className="font-mono text-[10px]">
+                                {c.profiles ? roleLabel(c.profiles.role) : ""}
+                              </span>
+                              <span>• {timeAgo(c.created_at)}</span>
+                            </div>
+                            <p className="mt-1 text-[var(--text-secondary)]">{c.body}</p>
+                          </div>
+                        ))}
+
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={commentDraft}
+                            onChange={(e) => setCommentDraft(e.target.value)}
+                            placeholder="Add a comment..."
+                            className="h-8 flex-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 text-[12px] outline-none focus:border-[var(--accent)]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleAddComment(post.id)}
+                            className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+                          >
+                            <Send className="h-3 w-3" /> Comment
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </article>
                 );
               })}
@@ -580,63 +697,86 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
           )}
         </div>
 
-        {/* Right: Live Rankings Leaderboard */}
-        <aside className="space-y-4 self-start rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-[#F0BF00]" />
-              <h2 className="text-[14px] font-semibold">Live Rankings</h2>
-            </div>
-            <span className="font-mono text-[10px] text-[var(--text-faint)]">
-              Badges + Credits + Streak
-            </span>
+        {/* Right Rail: About Community + Live Leaderboard */}
+        <aside className="space-y-4 self-start">
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+              About Community
+            </p>
+            <h2 className="mt-1 text-[14px] font-semibold">
+              {activeCommunity ? activeCommunity.name : "All SkillSync Channels"}
+            </h2>
+            <p className="mt-1 text-[12px] leading-relaxed text-[var(--text-muted)]">
+              {activeCommunity
+                ? activeCommunity.description
+                : "Share project builds (+5 Credits), ask debugging questions, and connect directly with Expert Validators & Recruiters."}
+            </p>
+            <button
+              type="button"
+              onClick={() => setComposerOpen(true)}
+              className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-full bg-[var(--btn-primary-bg)] text-[12px] font-medium text-[var(--btn-primary-fg)]"
+            >
+              Create Post
+            </button>
           </div>
 
-          {currentRole === "candidate" && myRankIdx >= 0 && (
-            <div className="rounded-[8px] border border-[var(--accent)]/30 bg-[var(--accent)]/10 p-3 text-[12px]">
-              <p className="font-medium">
-                Your Rank: <span className="font-mono font-semibold">#{myRankIdx + 1}</span>
-              </p>
-              <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                {leaderboard[myRankIdx].rankScore} pts · {leaderboard[myRankIdx].credits} cr ·{" "}
-                {leaderboard[myRankIdx].streak_days}d streak
-              </p>
+          <div className="space-y-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Trophy className="h-4 w-4 text-[#F0BF00]" />
+                <h2 className="text-[14px] font-semibold">Live Rankings</h2>
+              </div>
+              <span className="font-mono text-[10px] text-[var(--text-faint)]">
+                Score = Badges + Cr + Streak
+              </span>
             </div>
-          )}
 
-          <div className="divide-y divide-[var(--border)]">
-            {leaderboard.slice(0, 12).map((entry, idx) => {
-              const tier = getRankTier(entry.rankScore);
-              return (
-                <Link
-                  key={entry.id}
-                  href={`/u/${entry.username}`}
-                  target="_blank"
-                  className="flex items-center justify-between gap-2 py-2.5 transition hover:opacity-80"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="w-5 shrink-0 font-mono text-[12px] font-semibold text-[var(--text-muted)]">
-                      #{idx + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium">{entry.full_name}</p>
-                      <p className="flex items-center gap-2 font-mono text-[10px] text-[var(--text-muted)]">
-                        <span className={tier.cls}>{tier.label}</span>
-                        <span className="inline-flex items-center gap-0.5 text-[#27A644]">
-                          <Award className="h-2.5 w-2.5" /> {entry.badgesCount}
-                        </span>
-                        <span className="inline-flex items-center gap-0.5 text-[#F97316]">
-                          <Flame className="h-2.5 w-2.5" /> {entry.streak_days}d
-                        </span>
-                      </p>
+            {currentRole === "candidate" && myRankIdx >= 0 && (
+              <div className="rounded-[8px] border border-[var(--accent)]/30 bg-[var(--accent)]/10 p-3 text-[12px]">
+                <p className="font-medium">
+                  Your Rank: <span className="font-mono font-semibold">#{myRankIdx + 1}</span>
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                  {leaderboard[myRankIdx].rankScore} pts · {leaderboard[myRankIdx].credits} cr ·{" "}
+                  {leaderboard[myRankIdx].streak_days}d streak
+                </p>
+              </div>
+            )}
+
+            <div className="divide-y divide-[var(--border)]">
+              {leaderboard.slice(0, 12).map((entry, idx) => {
+                const tier = getRankTier(entry.rankScore);
+                return (
+                  <Link
+                    key={entry.id}
+                    href={`/u/${entry.username}`}
+                    target="_blank"
+                    className="flex items-center justify-between gap-2 py-2.5 transition hover:opacity-80"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="w-5 shrink-0 font-mono text-[12px] font-semibold text-[var(--text-muted)]">
+                        #{idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium">{entry.full_name}</p>
+                        <p className="flex items-center gap-2 font-mono text-[10px] text-[var(--text-muted)]">
+                          <span className={tier.cls}>{tier.label}</span>
+                          <span className="inline-flex items-center gap-0.5 text-[#27A644]">
+                            <Award className="h-2.5 w-2.5" /> {entry.badgesCount}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 text-[#F97316]">
+                            <Flame className="h-2.5 w-2.5" /> {entry.streak_days}d
+                          </span>
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <span className="shrink-0 font-mono text-[12px] font-semibold text-[#10B981]">
-                    {entry.rankScore}
-                  </span>
-                </Link>
-              );
-            })}
+                    <span className="shrink-0 font-mono text-[12px] font-semibold text-[#10B981]">
+                      {entry.rankScore}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </aside>
       </div>
@@ -678,7 +818,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-[12px] font-medium">Post Type</label>
+                  <label className="mb-1 block text-[12px] font-medium">Flair</label>
                   <select
                     value={postType}
                     onChange={(e) =>
@@ -709,7 +849,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
               </div>
 
               <div>
-                <label className="mb-1 block text-[12px] font-medium">Details</label>
+                <label className="mb-1 block text-[12px] font-medium">Body</label>
                 <textarea
                   rows={3}
                   value={postBody}
@@ -739,16 +879,16 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                 <button
                   type="button"
                   onClick={() => setComposerOpen(false)}
-                  className="h-8 rounded-[6px] border border-[var(--border)] px-3 text-[12px] text-[var(--text-muted)]"
+                  className="h-8 rounded-full border border-[var(--border)] px-3.5 text-[12px] text-[var(--text-muted)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={posting}
-                  className="h-8 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[12px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+                  className="h-8 rounded-full bg-[var(--btn-primary-bg)] px-4 text-[12px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
                 >
-                  {posting ? "Posting..." : "Publish Post"}
+                  {posting ? "Posting..." : "Post"}
                 </button>
               </div>
             </form>
