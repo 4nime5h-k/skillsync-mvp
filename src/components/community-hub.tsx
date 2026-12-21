@@ -1047,6 +1047,13 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                       <span className="w-5 shrink-0 font-mono text-[12px] font-semibold text-[var(--text-muted)]">
                         #{idx + 1}
                       </span>
+                      <UserAvatar
+                        avatarId={entry.avatar_id}
+                        name={entry.full_name}
+                        username={entry.username}
+                        sizeClass="h-7 w-7"
+                        textClass="text-[10px]"
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-medium">{entry.full_name}</p>
                         <p className="flex items-center gap-2 font-mono text-[10px] text-[var(--text-muted)]">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { UserAvatar } from "@/components/user-avatar";
 import {
   Check,
   Coins,
@@ -26,6 +27,7 @@ interface CandidateCard {
   id: string;
   full_name: string;
   username: string;
+  avatar_id?: string;
   headline: string;
   location: string;
   bio: string;
@@ -55,7 +57,7 @@ export default function RecruiterTalentSearchPage() {
         await Promise.all([
           supabase
             .from("profiles")
-            .select("id, full_name, username, headline, location, bio, credits, streak_days")
+            .select("id, full_name, username, avatar_id, headline, location, bio, credits, streak_days")
             .eq("role", "candidate"),
           supabase.from("verified_badges").select("user_id, badge_name"),
           supabase.from("submissions").select("user_id, tags, is_referred").eq("status", "approved"),
@@ -87,6 +89,7 @@ export default function RecruiterTalentSearchPage() {
           id: string;
           full_name: string;
           username: string;
+          avatar_id?: string;
           headline?: string;
           location?: string;
           bio: string;
@@ -98,6 +101,7 @@ export default function RecruiterTalentSearchPage() {
           id: p.id,
           full_name: p.full_name,
           username: p.username,
+          avatar_id: p.avatar_id,
           headline: p.headline || "",
           location: p.location || "",
           bio: p.bio,
@@ -224,13 +228,6 @@ export default function RecruiterTalentSearchPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {filtered.map((c) => {
-            const initials = (c.full_name || c.username || "U")
-              .split(" ")
-              .map((p) => p[0])
-              .join("")
-              .slice(0, 2)
-              .toUpperCase();
-
             return (
               <div
                 key={c.id}
@@ -247,9 +244,14 @@ export default function RecruiterTalentSearchPage() {
 
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg)] font-mono text-[13px] font-semibold">
-                        {initials}
-                      </div>
+                      <UserAvatar
+                        avatarId={c.avatar_id}
+                        name={c.full_name}
+                        username={c.username}
+                        sizeClass="h-11 w-11"
+                        textClass="text-[13px]"
+                        borderClass="border border-[var(--border-strong)]"
+                      />
                       <div>
                         <h2 className="text-[15px] font-semibold">{c.full_name || c.username}</h2>
                         <p className="text-[12px] text-[var(--text-secondary)]">

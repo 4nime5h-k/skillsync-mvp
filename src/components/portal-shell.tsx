@@ -147,6 +147,8 @@ export function PortalShell({
   const [earnOpen, setEarnOpen] = useState(false);
   const [liveCredits, setLiveCredits] = useState<number>(profile.credits ?? 0);
   const [liveStreak, setLiveStreak] = useState<number>(profile.streak_days ?? 0);
+  const [liveAvatarId, setLiveAvatarId] = useState<string>(profile.avatar_id || "avatar-1");
+  const [liveFullName, setLiveFullName] = useState<string>(profile.full_name || "");
   const notifRef = useRef<HTMLDivElement>(null);
   const earnRef = useRef<HTMLDivElement>(null);
 
@@ -178,17 +180,20 @@ export function PortalShell({
 
   useEffect(() => {
     const syncStats = () => {
-      if (profile.role !== "candidate") return;
       const supabase = createClient();
       supabase
         .from("profiles")
-        .select("credits, streak_days")
+        .select("credits, streak_days, avatar_id, full_name")
         .eq("id", profile.id)
         .single()
         .then(({ data }) => {
           if (data) {
-            setLiveCredits(data.credits ?? 0);
-            setLiveStreak(data.streak_days ?? 0);
+            if (profile.role === "candidate") {
+              setLiveCredits(data.credits ?? 0);
+              setLiveStreak(data.streak_days ?? 0);
+            }
+            if (data.avatar_id) setLiveAvatarId(data.avatar_id);
+            if (data.full_name !== undefined) setLiveFullName(data.full_name || "");
           }
         });
     };
@@ -625,8 +630,8 @@ export function PortalShell({
               className="inline-flex rounded-full transition hover:opacity-90"
             >
               <UserAvatar
-                avatarId={profile.avatar_id}
-                name={profile.full_name}
+                avatarId={liveAvatarId}
+                name={liveFullName}
                 username={profile.username}
                 sizeClass="h-8 w-8"
                 textClass="text-[11px]"

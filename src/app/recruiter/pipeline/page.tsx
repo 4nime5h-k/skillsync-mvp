@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { BadgeEmblem } from "@/components/badge-emblem";
+import { UserAvatar } from "@/components/user-avatar";
 
 type Stage = "applied" | "shortlisted" | "interview" | "offered" | "hired" | "rejected";
 
@@ -44,7 +45,7 @@ interface AppRow {
   validator_trust_rating: "yes" | "maybe" | "no" | null;
   updated_at: string;
   jobs: { title: string; company: string } | null;
-  profiles: { id: string; full_name: string; username: string; email: string } | null;
+  profiles: { id: string; full_name: string; username: string; email: string; avatar_id?: string } | null;
 }
 
 interface SubPreview {
@@ -79,7 +80,7 @@ export default function RecruiterPipelinePage() {
     const supabase = createClient();
     const { data: appsData } = await supabase
       .from("applications")
-      .select("*, jobs(title, company), profiles:candidate_id(id, full_name, username, email)")
+      .select("*, jobs(title, company), profiles:candidate_id(id, full_name, username, email, avatar_id)")
       .order("is_referred", { ascending: false })
       .order("match_score", { ascending: false })
       .order("updated_at", { ascending: false });
@@ -339,12 +340,6 @@ export default function RecruiterPipelinePage() {
                   ) : (
                     colApps.map((app) => {
                       const candName = app.profiles?.full_name || app.profiles?.username || "Candidate";
-                      const initials = candName
-                        .split(" ")
-                        .map((x) => x[0])
-                        .join("")
-                        .slice(0, 2)
-                        .toUpperCase();
                       const badgeCount = (badgesByUser[app.candidate_id] || []).length;
                       const nextStage = nextStageOf(app.stage);
 
@@ -374,9 +369,13 @@ export default function RecruiterPipelinePage() {
                             </div>
 
                             <div className="mt-2.5 flex items-center gap-2.5">
-                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] font-mono text-[10px] font-semibold">
-                                {initials}
-                              </div>
+                              <UserAvatar
+                                avatarId={app.profiles?.avatar_id}
+                                name={candName}
+                                username={app.profiles?.username}
+                                sizeClass="h-7 w-7"
+                                textClass="text-[10px]"
+                              />
                               <div className="min-w-0">
                                 <p className="truncate text-[13px] font-semibold text-[var(--text)]">
                                   {candName}
