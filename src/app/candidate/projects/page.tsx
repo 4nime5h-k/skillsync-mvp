@@ -10,6 +10,7 @@ import { TagPicker } from "@/components/tag-picker";
 import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 import { ExpandableText } from "@/components/expandable-text";
 import { Flow } from "@/lib/types";
+import { getDetailedProjectBrief } from "@/lib/project-briefs";
 
 interface EnrollmentWithFlow {
   id: string;
@@ -245,31 +246,57 @@ function ProjectsInner() {
           </div>
         )}
 
-        {selectedFlow && unlockedForSubmit && (
-          <div className="rounded-[10px] border border-[#27A644]/35 bg-[#27A644]/5 p-4 space-y-2.5">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-[#27A644]">
-              Project Assignment Brief
-            </p>
-            <h3 className="text-[15px] font-semibold">
-              {selectedFlow.project_title || `${selectedFlow.title} — Capstone Project`}
-            </h3>
-            <p className="text-[12px] leading-relaxed text-[var(--text-secondary)]">
-              {selectedFlow.project_brief || selectedFlow.description}
-            </p>
-            {selectedFlow.project_requirements && selectedFlow.project_requirements.length > 0 && (
-              <ul className="space-y-1 pt-1 text-[12px] text-[var(--text-muted)]">
-                {selectedFlow.project_requirements.map((r, i) => (
-                  <li key={i}>• {r}</li>
-                ))}
-              </ul>
-            )}
-            {selectedFlow.expected_deliverables && selectedFlow.expected_deliverables.length > 0 && (
-              <p className="pt-1 font-mono text-[11px] text-[var(--text-secondary)]">
-                Deliverables: {selectedFlow.expected_deliverables.join(" · ")}
+        {selectedFlow && unlockedForSubmit && (() => {
+          const brief = getDetailedProjectBrief(selectedFlow);
+          return (
+            <div className="rounded-[10px] border border-[#27A644]/35 bg-[#27A644]/5 p-5 space-y-3">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-[#27A644]">
+                Project Assignment Brief (Detailed Checklist)
               </p>
-            )}
-          </div>
-        )}
+              <h3 className="text-[15px] font-semibold">{brief.title}</h3>
+              <p className="text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                {brief.summary}
+              </p>
+              <div className="grid gap-4 pt-1 md:grid-cols-2">
+                <div>
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Step-by-Step Build Requirements
+                  </p>
+                  <ul className="mt-1.5 space-y-1 text-[12px] text-[var(--text-secondary)]">
+                    {brief.stepByStepBullets.map((r, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#27A644]" />
+                        <span>{r}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="space-y-3">
+                  <div>
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Validator Quality Checks
+                    </p>
+                    <ul className="mt-1.5 space-y-1 text-[12px] text-[var(--text-muted)]">
+                      {brief.qualityChecks.map((qc, i) => (
+                        <li key={i}>• {qc}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Deliverables Checklist
+                    </p>
+                    <ul className="mt-1.5 space-y-1 text-[12px] text-[var(--text-muted)]">
+                      {brief.deliverables.map((d, i) => (
+                        <li key={i}>• {d}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         <div>
           <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">

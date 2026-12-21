@@ -9,6 +9,8 @@ interface BadgeEmblemProps {
   issuerName?: string;
   awardedAt?: string;
   recipientName?: string;
+  username?: string;
+  certId?: string;
   isPaid?: boolean;
   compact?: boolean;
 }
@@ -236,12 +238,86 @@ function DomainGlyph({ glyph, color }: { glyph: DomainTheme["glyph"]; color: str
   }
 }
 
+function getCertCode(badgeName: string): string {
+  const words = badgeName
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 1) return words[0].slice(0, 4).toUpperCase();
+  const acronym = words
+    .slice(0, 4)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+  return acronym.length >= 2 ? `e${acronym}` : "eSSV";
+}
+
+function formatOrdinalDate(dateStr?: string): string {
+  const d = dateStr ? new Date(dateStr) : new Date();
+  if (Number.isNaN(d.getTime())) return "Verified";
+  const day = d.getDate();
+  const mod10 = day % 10;
+  const mod100 = day % 100;
+  const suffix =
+    mod10 === 1 && mod100 !== 11
+      ? "st"
+      : mod10 === 2 && mod100 !== 12
+      ? "nd"
+      : mod10 === 3 && mod100 !== 13
+      ? "rd"
+      : "th";
+  const month = d.toLocaleString("en-US", { month: "long" });
+  return `${day}${suffix} of ${month} ${d.getFullYear()}`;
+}
+
+function DeterministicQrSvg({ seed }: { seed: string }) {
+  const size = 21;
+  const h = hashBadgeName(seed);
+  const isFinder = (r: number, c: number) =>
+    (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+  const isCenterLogo = (r: number, c: number) => r >= 8 && r <= 12 && c >= 8 && c <= 12;
+
+  const cells: Array<{ r: number; c: number }> = [];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (isFinder(r, c) || isCenterLogo(r, c)) continue;
+      const bit = ((h ^ (r * 37 + c * 17) ^ ((r + 1) * (c + 3))) >>> 0) % 3;
+      if (bit === 0 || (r + c) % 5 === 0) cells.push({ r, c });
+    }
+  }
+
+  return (
+    <svg viewBox="0 0 21 21" className="h-24 w-24 shrink-0" shapeRendering="crispEdges">
+      <rect width="21" height="21" fill="#ffffff" />
+      {[
+        [0, 0],
+        [0, 14],
+        [14, 0],
+      ].map(([r, c], idx) => (
+        <g key={idx}>
+          <rect x={c} y={r} width="7" height="7" fill="#9D174D" />
+          <rect x={c + 1} y={r + 1} width="5" height="5" fill="#ffffff" />
+          <rect x={c + 2} y={r + 2} width="3" height="3" fill="#9D174D" />
+        </g>
+      ))}
+      {cells.map((cell, i) => (
+        <rect key={i} x={cell.c} y={cell.r} width="1" height="1" fill="#9D174D" />
+      ))}
+      <rect x="8.2" y="8.2" width="4.6" height="4.6" rx="0.6" fill="#ffffff" />
+      <path d="M10.5 8.8L12.3 9.5V10.8C12.3 11.7 11.5 12.4 10.5 12.7C9.5 12.4 8.7 11.7 8.7 10.8V9.5L10.5 8.8Z" fill="#9D174D" />
+    </svg>
+  );
+}
+
 export function BadgeEmblem({
   badgeName,
   flowTitle,
   issuerName = "Expert Validator",
   awardedAt,
   recipientName,
+  username,
+  certId,
   isPaid = false,
   compact = false,
 }: BadgeEmblemProps) {
@@ -249,6 +325,11 @@ export function BadgeEmblem({
   const theme = getDomainTheme(badgeName);
   const safeId = `${hashBadgeName(badgeName)}-${compact ? "c" : "f"}`;
   const gradId = `bg-${safeId}`;
+  const shortCode = getCertCode(badgeName);
+  const numericCertId =
+    certId?.replace(/[^0-9A-Za-z]/g, "").slice(0, 8).toUpperCase() ||
+    String(1000000 + (hashBadgeName(`${badgeName}-${recipientName || ""}-${awardedAt || ""}`) % 8999999));
+  const formattedDate = formatOrdinalDate(awardedAt);
   const expiryDate =
     isPaid && awardedAt
       ? new Date(new Date(awardedAt).setFullYear(new Date(awardedAt).getFullYear() + 2)).toLocaleDateString()
@@ -327,79 +408,257 @@ export function BadgeEmblem({
         </div>
       </button>
 
-      {/* Print-Ready Certificate Modal */}
+      {/* Print-Ready eWPT-Format Certificate Modal */}
       {certOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px] print:static print:bg-white print:p-0"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-[2px] print:static print:bg-white print:p-0"
           onClick={() => setCertOpen(false)}
         >
-          <div
-            id="skillsync-certificate-print"
-            className="w-full max-w-lg rounded-[14px] border-2 border-[var(--border-strong)] bg-[var(--surface-elevated)] p-7 shadow-2xl print:max-w-none print:rounded-none print:border-4 print:border-black print:bg-white print:text-black print:shadow-none"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3 print:border-black/20">
-              <span className="font-mono text-[11px] uppercase tracking-widest text-[var(--text-faint)] print:text-black/60">
-                SkillSync Verified Credential
+          <div className="w-full max-w-4xl space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between print:hidden">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-white/80">
+                eWPT-Format Verified Certificate · Landscape Print Ready
               </span>
-              <button
-                type="button"
-                onClick={() => setCertOpen(false)}
-                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] print:hidden"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-6 text-center">
-              <div className="mx-auto flex h-20 w-20 items-center justify-center">
-                <svg className="h-20 w-20" viewBox="0 0 56 56" fill="none">
-                  <defs>
-                    <linearGradient id={`${gradId}-m`} x1="8" y1="4" x2="48" y2="52" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor={theme.primary} />
-                      <stop offset="100%" stopColor={theme.secondary} />
-                    </linearGradient>
-                  </defs>
-                  <CrestShape shapeIdx={theme.shapeIdx} gradId={`${gradId}-m`} primary={theme.primary} />
-                  <DomainGlyph glyph={theme.glyph} color={theme.primary} />
-                </svg>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Print / Save PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCertOpen(false)}
+                  className="rounded-full bg-white/10 p-1.5 text-white hover:bg-white/20"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <p
-                style={{ color: theme.primary }}
-                className="mt-3 font-mono text-[11px] uppercase tracking-wider"
-              >
-                Human-Validated Proof of Skill
-              </p>
-              <h2 className="mt-1 text-[22px] font-semibold">{badgeName}</h2>
-              {flowTitle && (
-                <p className="mt-1 text-[13px] text-[var(--text-secondary)] print:text-black/80">
-                  Completed Flow: {flowTitle}
-                </p>
-              )}
-              {recipientName && (
-                <p className="mt-4 text-[14px]">
-                  Awarded to <strong className="font-semibold">{recipientName}</strong>
-                </p>
-              )}
-              <p className="mt-2 font-mono text-[11px] text-[var(--text-muted)] print:text-black/70">
-                Verified by {issuerName}
-                {awardedAt ? ` on ${new Date(awardedAt).toLocaleDateString()}` : ""}
-              </p>
-              {isPaid && (
-                <p className="mt-3 inline-block rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-1 font-mono text-[11px] text-[#F59E0B] print:border-black/30 print:text-black">
-                  Valid for 2 years{expiryDate ? ` (until ${expiryDate})` : ""} — retake exam to renew
-                </p>
-              )}
             </div>
 
-            <div className="mt-6 flex justify-end gap-2 border-t border-[var(--border)] pt-4 print:hidden">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+            <div
+              id="skillsync-certificate-print"
+              className="relative overflow-hidden rounded-[8px] border border-[#E5E7EB] bg-white text-[#111827] shadow-2xl print:rounded-none print:border-0 print:shadow-none"
+              style={{ aspectRatio: "11 / 8.2" }}
+            >
+              {/* Left crimson accent bar (matching eWPT) */}
+              <div
+                className="absolute left-0 top-[44%] h-16 w-1.5"
+                style={{ backgroundColor: "#DC2626" }}
+              />
+
+              {/* Top-Right sweeping crimson-to-purple wave + V1 shield ribbon */}
+              <svg
+                viewBox="0 0 420 340"
+                className="pointer-events-none absolute right-0 top-0 h-[58%] w-[46%]"
+                preserveAspectRatio="none"
               >
-                <Printer className="h-3.5 w-3.5" /> Print / Save PDF
-              </button>
+                <defs>
+                  <linearGradient id={`${gradId}-wave`} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#B91C1C" />
+                    <stop offset="55%" stopColor="#7E22CE" />
+                    <stop offset="100%" stopColor="#3B0764" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M25,0 C85,95 160,190 420,260 L420,0 Z"
+                  fill={`url(#${gradId}-wave)`}
+                />
+                {/* Subtle architectural brick/grid lines inside corner wave */}
+                <path
+                  d="M90,30 H420 M140,85 H420 M210,145 H420 M290,205 H420"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="1.5"
+                />
+              </svg>
+
+              {/* Top-Right eWPT-style Ribbon Shield Emblem */}
+              <div className="absolute right-8 top-0 z-10 flex flex-col items-center sm:right-14">
+                <div
+                  className="h-6 w-10"
+                  style={{ background: "linear-gradient(180deg, #EF4444 0%, #B91C1C 100%)" }}
+                />
+                <div className="relative -mt-1 flex h-24 w-24 items-center justify-center sm:h-28 sm:w-28">
+                  <svg viewBox="0 0 110 110" className="h-full w-full drop-shadow-md">
+                    <path d="M12,35 L32,35 L32,62 L12,62 L20,48.5 Z" fill="#9D174D" />
+                    <path d="M98,35 L78,35 L78,62 L98,62 L90,48.5 Z" fill="#9D174D" />
+                    <path
+                      d="M55,8 L88,20 V54 C88,75 73,92 55,99 C37,92 22,75 22,54 V20 Z"
+                      fill="#FFFFFF"
+                      stroke="#9D174D"
+                      strokeWidth="4"
+                    />
+                    <rect x="24" y="34" width="62" height="24" rx="2" fill="#FFFFFF" stroke="#BE185D" strokeWidth="2.5" />
+                    <text
+                      x="55"
+                      y="51"
+                      textAnchor="middle"
+                      fontSize="14"
+                      fontWeight="800"
+                      fill="#111827"
+                      fontFamily="Inter, system-ui, sans-serif"
+                    >
+                      {shortCode}
+                    </text>
+                    <path d="M35,64 H75 L55,88 Z" fill="#9D174D" />
+                    <text
+                      x="55"
+                      y="77"
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="700"
+                      fill="#FFFFFF"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      V1
+                    </text>
+                  </svg>
+                </div>
+              </div>
+
+              {/* Main Certificate Content */}
+              <div className="relative z-10 flex h-full flex-col justify-between px-8 py-7 sm:px-12 sm:py-9">
+                {/* Top Section */}
+                <div>
+                  <span
+                    className="inline-block rounded-full px-4 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white"
+                    style={{
+                      background: "linear-gradient(90deg, #DC2626 0%, #7E22CE 100%)",
+                    }}
+                  >
+                    Certificate of Completion
+                  </span>
+                  <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6B21A8]">
+                    Proudly Presented To
+                  </p>
+                  <h2 className="mt-1.5 text-[26px] font-extrabold tracking-tight text-[#0F172A] sm:text-[34px]">
+                    {recipientName || "SkillSync Candidate"}
+                  </h2>
+
+                  {/* Middle: eWPT-style Acronym + Two-Line Credential Title */}
+                  <div className="mt-6 flex flex-wrap items-center gap-5 sm:mt-8">
+                    <span className="text-[28px] font-extrabold tracking-tight text-[#1E293B] sm:text-[34px]">
+                      {shortCode}
+                    </span>
+                    <div className="border-l-2 border-[#E2E8F0] pl-4">
+                      <p className="text-[13px] font-bold text-[#1E293B] sm:text-[15px]">
+                        SkillSync Verified
+                      </p>
+                      <p className="text-[14px] font-extrabold text-[#0F172A] sm:text-[17px]">
+                        {badgeName}
+                      </p>
+                      {flowTitle && flowTitle !== badgeName && (
+                        <p className="text-[11px] text-[#475569]">{flowTitle}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* QR Code + Metadata Stack */}
+                  <div className="mt-6 flex items-center gap-5 sm:mt-7">
+                    <DeterministicQrSvg seed={`${numericCertId}-${badgeName}-${recipientName || ""}`} />
+                    <div className="space-y-2 text-left">
+                      <div>
+                        <p className="text-[12px] font-bold text-[#111827]">{shortCode} v1.0</p>
+                        <p className="text-[9px] font-medium uppercase tracking-[0.12em] text-[#64748B]">
+                          Exam Version
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[12px] font-bold text-[#111827]">{formattedDate}</p>
+                        <p className="text-[9px] font-medium uppercase tracking-[0.12em] text-[#64748B]">
+                          Date
+                        </p>
+                      </div>
+                      <div>
+                        <p className="font-mono text-[12px] font-bold text-[#111827]">
+                          {numericCertId}
+                        </p>
+                        <p className="text-[9px] font-medium uppercase tracking-[0.12em] text-[#64748B]">
+                          Certification ID
+                        </p>
+                      </div>
+                      {isPaid && (
+                        <div>
+                          <p className="text-[11px] font-bold text-[#B45309]">
+                            Valid 2 Years{expiryDate ? ` (Until ${expiryDate})` : ""}
+                          </p>
+                          <p className="text-[9px] font-medium uppercase tracking-[0.12em] text-[#64748B]">
+                            Renewal · Retake Exam
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom Signatures + Brand + Footer Verification Line */}
+                <div className="mt-6">
+                  <div className="flex flex-wrap items-end justify-between gap-6">
+                    <div className="flex flex-wrap items-end gap-10 sm:gap-14">
+                      {/* Signature 1: Expert Validator */}
+                      <div>
+                        <svg viewBox="0 0 150 42" className="h-9 w-36 text-[#0F172A]">
+                          <path
+                            d="M8,32 C22,12 30,8 34,26 C38,38 50,14 62,22 C74,30 85,12 96,24 C108,32 122,18 140,22"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.1"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        <div className="border-t border-[#CBD5E1] pt-1">
+                          <span className="text-[11px] font-bold text-[#111827]">{issuerName}</span>
+                          <span className="ml-2 text-[9px] font-medium uppercase tracking-wider text-[#64748B]">
+                            Expert Validator · SkillSync
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Signature 2: Credential Board */}
+                      <div>
+                        <svg viewBox="0 0 150 42" className="h-9 w-36 text-[#0F172A]">
+                          <path
+                            d="M10,28 C25,18 32,32 45,20 C58,10 66,30 82,22 C96,15 112,28 138,24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.1"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        <div className="border-t border-[#CBD5E1] pt-1">
+                          <span className="text-[11px] font-bold text-[#111827]">SkillSync Board</span>
+                          <span className="ml-2 text-[9px] font-medium uppercase tracking-wider text-[#64748B]">
+                            Head of Credential Verification
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom-right SkillSync Seal */}
+                    <div className="flex items-center gap-2">
+                      <svg viewBox="0 0 40 40" className="h-9 w-9">
+                        <path
+                          d="M20,3 L34,9 V20 C34,29 28,35 20,38 C12,35 6,29 6,20 V9 Z"
+                          fill="none"
+                          stroke="#9D174D"
+                          strokeWidth="2.5"
+                        />
+                        <circle cx="20" cy="18" r="4" fill="#6B21A8" />
+                        <path d="M16,25 L20,21 L24,25" stroke="#DC2626" strokeWidth="2.2" fill="none" />
+                      </svg>
+                      <div className="leading-tight">
+                        <p className="text-[13px] font-extrabold text-[#111827]">SkillSync</p>
+                        <p className="text-[11px] font-semibold text-[#64748B]">Verified</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="mt-4 border-t border-[#F1F5F9] pt-2 font-mono text-[9px] uppercase tracking-[0.12em] text-[#94A3B8]">
+                    TO VERIFY VISIT https://skillsync-home.vercel.app/u/{username || "verify"} | CERTIFICATION ID {numericCertId}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>

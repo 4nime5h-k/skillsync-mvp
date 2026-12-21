@@ -16,6 +16,13 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { awardCreditsAndStreak } from "@/lib/credits";
 import { Flow } from "@/lib/types";
+import {
+  buildFlowQuestionBundle,
+  DbMcqInput,
+  RichQuestion,
+} from "@/lib/flow-question-bank";
+import { RichQuizCard } from "@/components/rich-quiz-card";
+import { getDetailedProjectBrief } from "@/lib/project-briefs";
 
 interface FlowMcqRow {
   id: string;
@@ -40,9 +47,11 @@ export default function FlowFinalTestPage() {
 
   const [flow, setFlow] = useState<Flow | null>(null);
   const [allFlows, setAllFlows] = useState<Flow[]>([]);
-  const [rawMcqs, setRawMcqs] = useState<FlowMcqRow[]>([]);
-  const [gateMcqs, setGateMcqs] = useState<FlowMcqRow[]>([]);
+  const [rawMcqs, setRawMcqs] = useState<DbMcqInput[]>([]);
+  const [gateMcqs, setGateMcqs] = useState<RichQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [reasonings, setReasonings] = useState<Record<string, string>>({});
+  const [examSubmitted, setExamSubmitted] = useState(false);
   const [mcqPassed, setMcqPassed] = useState(false);
   const [mcqScore, setMcqScore] = useState<number | null>(null);
   const [weakQuestions, setWeakQuestions] = useState<string[]>([]);
@@ -58,17 +67,20 @@ export default function FlowFinalTestPage() {
   const [attemptActive, setAttemptActive] = useState(true);
   const [exitModalOpen, setExitModalOpen] = useState(false);
 
-  const initAttempt = (questions: FlowMcqRow[]) => {
-    // Enforce max 30 questions on final exam
-    const capped = shuffleArray(questions)
+  const initAttempt = (targetFlow: Flow, questions: DbMcqInput[]) => {
+    const bundle = buildFlowQuestionBundle(targetFlow, questions, []);
+    // Enforce max 30 unique mixed-difficulty questions, freshly shuffled on each attempt
+    const capped = shuffleArray(bundle.finalExamQuestions)
       .slice(0, 30)
       .map((q) => ({
         ...q,
-        options_json: shuffleArray(q.options_json || []),
+        options: shuffleArray(q.options || []),
       }));
-    const dur = Math.max(180, capped.length * 90);
+    const dur = Math.max(300, capped.length * 60);
     setGateMcqs(capped);
     setAnswers({});
+    setReasonings({});
+    setExamSubmitted(false);
     setWeakQuestions([]);
     setTimeTakenSec(null);
     setTimedOut(false);
@@ -99,11 +111,14 @@ export default function FlowFinalTestPage() {
         supabase.from("flows").select("*").eq("status", "published"),
       ]);
 
-      const qs = (q as FlowMcqRow[]) || [];
-      setFlow(f as Flow | null);
+      const loadedFlow = f as Flow | null;
+      const qs = (q as DbMcqInput[]) || [];
+      setFlow(loadedFlow);
       setAllFlows((allPublished as Flow[]) || []);
       setRawMcqs(qs);
-      initAttempt(qs);
+      if (loadedFlow) {
+        initAttempt(loadedFlow, qs);
+      }
       setMcqPassed(Boolean(enr?.mcq_passed));
       setMcqScore(enr?.mcq_score_pct ?? null);
       if (enr?.mcq_passed) {
@@ -154,12 +169,13 @@ export default function FlowFinalTestPage() {
     let correct = 0;
     const missed: string[] = [];
     for (const q of gateMcqs) {
-      if (answers[q.id] === q.correct_answer) correct += 1;
+      if (answers[q.id] === q.correctAnswer) correct += 1;
       else missed.push(q.question);
     }
     const pct = gateMcqs.length > 0 ? Math.round((correct / gateMcqs.length) * 100) : 100;
     const passed = pct >= (flow.pass_threshold || 80);
     const elapsed = Math.max(1, startDurationSec - secondsLeft);
+    setExamSubmitted(true);
     setWeakQuestions(missed);
     setTimeTakenSec(elapsed);
 
@@ -273,7 +289,7 @@ export default function FlowFinalTestPage() {
               </p>
               <button
                 type="button"
-                onClick={() => initAttempt(rawMcqs)}
+                onClick={() => flow && initAttempt(flow, rawMcqs)}
                 className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Restart Exam (Fresh Shuffle)
@@ -283,32 +299,30 @@ export default function FlowFinalTestPage() {
         </div>
       )}
 
-      {/* Explicit Project Assignment Card (Visible Immediately on Pass!) */}
-      {mcqPassed && (
-        <section className="rounded-[12px] border border-[#27A644]/40 bg-[#27A644]/10 p-6 space-y-4">
-          <div className="flex items-start gap-3">
-            <FolderGit2 className="mt-0.5 h-5 w-5 shrink-0 text-[#27A644]" />
-            <div>
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#27A644]">
-                Your Project Assignment (Unlocked)
-              </p>
-              <h2 className="mt-1 text-[18px] font-semibold">
-                {flow.project_title || `${flow.title} — Capstone Project`}
-              </h2>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                {flow.project_brief ||
-                  `Build a practical ${flow.title} project demonstrating the skills tested in this flow, then submit your ${flow.submission_link_type.toUpperCase()} link with a short explanation.`}
-              </p>
+      {/* Explicit Detailed Bullet-Point Project Assignment Card (Visible Immediately on Pass!) */}
+      {mcqPassed && (() => {
+        const brief = getDetailedProjectBrief(flow);
+        return (
+          <section className="rounded-[12px] border border-[#27A644]/40 bg-[#27A644]/10 p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <FolderGit2 className="mt-0.5 h-5 w-5 shrink-0 text-[#27A644]" />
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[#27A644]">
+                  Your Project Assignment (Unlocked)
+                </p>
+                <h2 className="mt-1 text-[18px] font-semibold">{brief.title}</h2>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                  {brief.summary}
+                </p>
+              </div>
             </div>
-          </div>
 
-          {flow.project_requirements && flow.project_requirements.length > 0 && (
             <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-4">
               <p className="font-mono text-[11px] font-semibold uppercase text-[var(--text-muted)]">
-                Requirements Checklist
+                Step-by-Step Build Requirements
               </p>
               <ul className="mt-2 space-y-1.5 text-[12px] text-[var(--text-secondary)]">
-                {flow.project_requirements.map((req, i) => (
+                {brief.stepByStepBullets.map((req, i) => (
                   <li key={i} className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#27A644]" />
                     <span>{req}</span>
@@ -316,39 +330,48 @@ export default function FlowFinalTestPage() {
                 ))}
               </ul>
             </div>
-          )}
 
-          {flow.expected_deliverables && flow.expected_deliverables.length > 0 && (
-            <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-4">
-              <p className="font-mono text-[11px] font-semibold uppercase text-[var(--text-muted)]">
-                What to Submit
-              </p>
-              <ul className="mt-2 space-y-1 text-[12px] text-[var(--text-secondary)]">
-                {flow.expected_deliverables.map((del, i) => (
-                  <li key={i}>• {del}</li>
-                ))}
-              </ul>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-4">
+                <p className="font-mono text-[11px] font-semibold uppercase text-[var(--text-muted)]">
+                  Validator Quality Checks
+                </p>
+                <ul className="mt-2 space-y-1 text-[12px] text-[var(--text-secondary)]">
+                  {brief.qualityChecks.map((qc, i) => (
+                    <li key={i}>• {qc}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-4">
+                <p className="font-mono text-[11px] font-semibold uppercase text-[var(--text-muted)]">
+                  What to Submit
+                </p>
+                <ul className="mt-2 space-y-1 text-[12px] text-[var(--text-secondary)]">
+                  {brief.deliverables.map((del, i) => (
+                    <li key={i}>• {del}</li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Link
-              href={`/candidate/projects?flow=${flow.id}`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)]"
-            >
-              Proceed to Submit Project <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                setMcqPassed(false);
-                initAttempt(rawMcqs);
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 text-[12px] font-medium"
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Retake Exam
-            </button>
-          </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href={`/candidate/projects?flow=${flow.id}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+              >
+                Proceed to Submit Project <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMcqPassed(false);
+                  initAttempt(flow, rawMcqs);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 text-[12px] font-medium"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Retake Exam
+              </button>
+            </div>
 
           {/* SINGLE LOCATION FOR "What to Learn Next" — Adaptive on Score + Weak Points + Time Taken */}
           {(() => {
@@ -394,7 +417,8 @@ export default function FlowFinalTestPage() {
             );
           })()}
         </section>
-      )}
+        );
+      })()}
 
       {/* Exam Questions */}
       {!timedOut && !mcqPassed && (
@@ -413,35 +437,16 @@ export default function FlowFinalTestPage() {
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             {gateMcqs.map((q, idx) => (
-              <div key={q.id} className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-4">
-                <p className="text-[13px] font-medium">
-                  <span className="mr-2 font-mono text-[12px] text-[var(--text-faint)]">
-                    Q{idx + 1}.
-                  </span>
-                  {q.question}
-                </p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {(q.options_json || []).map((opt) => (
-                    <label
-                      key={opt}
-                      className={`flex cursor-pointer items-center gap-2 rounded-[6px] border px-3 py-2 text-[12px] transition ${
-                        answers[q.id] === opt
-                          ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]"
-                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--border-strong)]"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={q.id}
-                        checked={answers[q.id] === opt}
-                        onChange={() => setAnswers((p) => ({ ...p, [q.id]: opt }))}
-                        className="accent-[var(--accent)]"
-                      />
-                      <span>{opt}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              <RichQuizCard
+                key={q.id}
+                index={idx}
+                question={q}
+                selectedOption={answers[q.id]}
+                reasoning={reasonings[q.id] || ""}
+                submitted={examSubmitted}
+                onSelectOption={(opt) => setAnswers((p) => ({ ...p, [q.id]: opt }))}
+                onChangeReasoning={(txt) => setReasonings((p) => ({ ...p, [q.id]: txt }))}
+              />
             ))}
 
             {feedback && (
@@ -451,16 +456,26 @@ export default function FlowFinalTestPage() {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
-              >
-                {submitting ? "Grading..." : "Submit Final Test"}
-              </button>
+              {!examSubmitted ? (
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+                >
+                  {submitting ? "Grading..." : "Submit Final Test"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => initAttempt(flow, rawMcqs)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Retry Exam (Fresh Shuffle)
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => initAttempt(rawMcqs)}
+                onClick={() => initAttempt(flow, rawMcqs)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border)] px-3.5 text-[12px] text-[var(--text-muted)] hover:text-[var(--text)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" /> Shuffle &amp; Restart

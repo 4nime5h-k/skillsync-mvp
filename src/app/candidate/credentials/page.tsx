@@ -49,6 +49,8 @@ export default async function CandidateCredentialsPage() {
                 issuerName={issuer?.full_name || issuer?.username || "Expert Validator"}
                 awardedAt={String(b.awarded_at)}
                 recipientName={profile.full_name || profile.username}
+                username={profile.username}
+                certId={String(b.id)}
                 isPaid={Boolean(flw?.is_paid)}
               />
             );
