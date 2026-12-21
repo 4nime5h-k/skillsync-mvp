@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Profile, roleHomePath, roleLabel, UserRole } from "@/lib/types";
+import { UserAvatar } from "./user-avatar";
 
 interface MessageRow {
   id: string;
@@ -360,12 +361,6 @@ export function MessagesInbox() {
 
           <div className="flex-1 space-y-0.5 overflow-y-auto p-1.5">
             {sortedContacts.map(({ contact: c, last, unreadCount }) => {
-              const initials = (c.full_name || c.username || "U")
-                .split(" ")
-                .map((x) => x[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase();
               return (
                 <button
                   key={c.id}
@@ -377,9 +372,13 @@ export function MessagesInbox() {
                       : "hover:bg-[var(--surface-hover)]/60"
                   }`}
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] font-mono text-[11px] font-semibold">
-                    {initials}
-                  </div>
+                  <UserAvatar
+                    avatarId={c.avatar_id}
+                    name={c.full_name}
+                    username={c.username}
+                    sizeClass="h-9 w-9"
+                    textClass="text-[11px]"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
                       <span className="truncate text-[13px] font-medium text-[var(--text)]">
@@ -415,7 +414,14 @@ export function MessagesInbox() {
         <div className="flex min-h-0 flex-col justify-between">
           {selectedContact ? (
             <>
-              <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+              <div className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+                <UserAvatar
+                  avatarId={selectedContact.avatar_id}
+                  name={selectedContact.full_name}
+                  username={selectedContact.username}
+                  sizeClass="h-9 w-9"
+                  textClass="text-[11px]"
+                />
                 <div>
                   <p className="text-[14px] font-semibold">
                     {selectedContact.full_name || selectedContact.username}

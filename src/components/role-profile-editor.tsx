@@ -23,6 +23,8 @@ import { createClient } from "@/lib/supabase/client";
 import { Flow, OpenProject, Profile, UserRole } from "@/lib/types";
 import type { JobCardData } from "@/components/job-card";
 import { TagPicker } from "./tag-picker";
+import { UserAvatar } from "./user-avatar";
+import { ImageCropModal } from "./image-crop-modal";
 
 const AVATAR_STYLES: Record<string, string> = {
   "avatar-1": "bg-[#5E6AD2] text-white",
@@ -66,6 +68,7 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
   const [companyName, setCompanyName] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
   const [bannerError, setBannerError] = useState(false);
+  const [cropJob, setCropJob] = useState<{ file: File; aspect: "banner" | "avatar" } | null>(null);
   const [bio, setBio] = useState("");
   const [avatarId, setAvatarId] = useState(role === "expert" ? "avatar-5" : "avatar-3");
   const [proofUrl, setProofUrl] = useState("");
@@ -233,6 +236,9 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
     setSaving(false);
     setEditOpen(false);
     setSavedMsg("Profile saved.");
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("skillsync-profile-updated"));
+    }
     await load();
   };
 
@@ -293,12 +299,15 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
 
         <div className="px-6 pb-6">
           <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
-            <div
-              className={`relative z-10 flex h-20 w-20 items-center justify-center rounded-full border-4 border-[var(--surface)] text-[22px] font-semibold shadow-sm ${
-                AVATAR_STYLES[profile.avatar_id] || AVATAR_STYLES["avatar-1"]
-              }`}
-            >
-              {initials}
+            <div className="relative z-10 shadow-sm">
+              <UserAvatar
+                avatarId={profile.avatar_id}
+                name={profile.full_name}
+                username={profile.username}
+                sizeClass="h-20 w-20"
+                textClass="text-[22px]"
+                borderClass="border-4 border-[var(--surface)]"
+              />
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -761,22 +770,15 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
                     className="h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
                   />
                   <label className="inline-flex h-9 cursor-pointer items-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]">
-                    Upload
+                    Upload &amp; Crop
                     <input
                       type="file"
                       accept="image/*"
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
-                        if (!f || f.size > 1.5 * 1024 * 1024) return;
-                        const r = new FileReader();
-                        r.onload = () => {
-                          if (typeof r.result === "string") {
-                            setBannerUrl(r.result);
-                            setBannerError(false);
-                          }
-                        };
-                        r.readAsDataURL(f);
+                        if (f) setCropJob({ file: f, aspect: "banner" });
+                        e.target.value = "";
                       }}
                     />
                   </label>
@@ -807,18 +809,40 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
               </div>
 
               <div>
-                <label className="mb-1.5 block text-[12px] font-medium">Avatar Color</label>
-                <div className="flex gap-2">
-                  {Object.keys(AVATAR_STYLES).map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setAvatarId(id)}
-                      className={`h-8 w-8 rounded-full border-2 ${AVATAR_STYLES[id]} ${
-                        avatarId === id ? "border-[var(--text)] scale-110" : "border-transparent opacity-70"
-                      }`}
+                <label className="mb-1.5 block text-[12px] font-medium">Profile Picture (Upload &amp; Crop or Color)</label>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <UserAvatar
+                    avatarId={avatarId}
+                    name={fullName}
+                    username={profile.username}
+                    sizeClass="h-10 w-10"
+                    textClass="text-[12px]"
+                  />
+                  <label className="inline-flex h-8 cursor-pointer items-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[12px] font-medium hover:bg-[var(--surface-hover)]">
+                    Upload PFP
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) setCropJob({ file: f, aspect: "avatar" });
+                        e.target.value = "";
+                      }}
                     />
-                  ))}
+                  </label>
+                  <div className="flex gap-1.5">
+                    {Object.keys(AVATAR_STYLES).map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setAvatarId(id)}
+                        className={`h-7 w-7 rounded-full border-2 ${AVATAR_STYLES[id]} ${
+                          avatarId === id ? "border-[var(--text)] scale-110" : "border-transparent opacity-70"
+                        }`}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -932,6 +956,20 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
           </div>
         </div>
       )}
+      <ImageCropModal
+        file={cropJob?.file || null}
+        aspect={cropJob?.aspect || "banner"}
+        onCancel={() => setCropJob(null)}
+        onApply={(dataUrl) => {
+          if (cropJob?.aspect === "banner") {
+            setBannerUrl(dataUrl);
+            setBannerError(false);
+          } else if (cropJob?.aspect === "avatar") {
+            setAvatarId(dataUrl);
+          }
+          setCropJob(null);
+        }}
+      />
     </div>
   );
 }

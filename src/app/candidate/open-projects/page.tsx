@@ -133,7 +133,7 @@ export default function OpenProjectsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             {(
               [
@@ -161,7 +161,7 @@ export default function OpenProjectsPage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1">
             {[
               ["all", "All Levels"],
               ["basic", "Basic"],

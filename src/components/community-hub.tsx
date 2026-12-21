@@ -32,6 +32,7 @@ import { Profile, UserRole, roleLabel } from "@/lib/types";
 import { TagPicker } from "./tag-picker";
 import { ExpandableText } from "./expandable-text";
 import { getGlobalRankTier, RANK_FORMULA_TOOLTIP } from "@/lib/ranks";
+import { UserAvatar } from "./user-avatar";
 
 interface CommunityRow {
   id: string;
@@ -46,6 +47,7 @@ interface PostAuthor {
   full_name: string;
   username: string;
   role: UserRole;
+  avatar_id?: string;
   credits?: number;
   streak_days?: number;
 }
@@ -78,6 +80,7 @@ interface LeaderboardEntry {
   id: string;
   full_name: string;
   username: string;
+  avatar_id?: string;
   credits: number;
   streak_days: number;
   badgesCount: number;
@@ -149,7 +152,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
       supabase.from("communities").select("*").order("name"),
       supabase
         .from("community_posts")
-        .select("*, communities(slug, name), profiles:author_id(id, full_name, username, role, credits, streak_days)")
+        .select("*, communities(slug, name), profiles:author_id(id, full_name, username, role, avatar_id, credits, streak_days)")
         .order("created_at", { ascending: false })
         .limit(80),
       supabase
@@ -161,7 +164,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
         : Promise.resolve({ data: [] }),
       supabase
         .from("profiles")
-        .select("id, full_name, username, credits, streak_days, settings_json")
+        .select("id, full_name, username, avatar_id, credits, streak_days, settings_json")
         .eq("role", "candidate"),
       supabase.from("verified_badges").select("user_id"),
     ]);
@@ -215,6 +218,7 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
           id: c.id,
           full_name: c.full_name || c.username,
           username: c.username,
+          avatar_id: c.avatar_id,
           credits,
           streak_days: streak,
           badgesCount,
@@ -443,11 +447,11 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
             <h1 className="text-[17px] font-semibold leading-tight">
               {activeCommunity ? activeCommunity.name : "SkillSync Community"}
             </h1>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              {activeCommunity
-                ? activeCommunity.description
-                : "Reddit-style domain channels for peer networking, expert reviews & recruiter scouting."}
-            </p>
+            {activeCommunity && (
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {activeCommunity.description}
+              </p>
+            )}
           </div>
         </div>
 
@@ -708,8 +712,15 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                         <Link
                           href={`/u/${author.username}`}
                           target="_blank"
-                          className="font-medium text-[var(--text-secondary)] hover:underline"
+                          className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)] hover:underline"
                         >
+                          <UserAvatar
+                            avatarId={author.avatar_id}
+                            name={author.full_name}
+                            username={author.username}
+                            sizeClass="h-5 w-5"
+                            textClass="text-[8px]"
+                          />
                           u/{author.username}
                         </Link>
                       )}
@@ -1077,16 +1088,44 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
-                        if (!f || f.size > 1.2 * 1024 * 1024) return;
-                        const r = new FileReader();
-                        r.onload = () => {
-                          if (typeof r.result === "string") setPostLink(r.result);
+                        if (!f) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result !== "string") return;
+                          const img = new Image();
+                          img.onload = () => {
+                            const maxW = 1080;
+                            const scale = Math.min(1, maxW / img.width);
+                            const canvas = document.createElement("canvas");
+                            canvas.width = Math.round(img.width * scale);
+                            canvas.height = Math.round(img.height * scale);
+                            const ctx = canvas.getContext("2d");
+                            if (ctx) {
+                              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                              setPostLink(canvas.toDataURL("image/jpeg", 0.82));
+                            }
+                          };
+                          img.src = reader.result;
                         };
-                        r.readAsDataURL(f);
+                        reader.readAsDataURL(f);
                       }}
                     />
                   </label>
                 </div>
+                {postLink.startsWith("data:image/") && (
+                  <div className="mt-2 flex items-center gap-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={postLink} alt="Preview" className="h-14 w-20 rounded object-cover" />
+                    <span className="flex-1 text-[11px] text-[#27A644]">Image ready to post</span>
+                    <button
+                      type="button"
+                      onClick={() => setPostLink("")}
+                      className="text-[11px] text-[#EB5757] hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div>

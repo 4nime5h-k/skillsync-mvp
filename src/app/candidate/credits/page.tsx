@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Award, CheckCircle2, Coins, Flame, HelpCircle, Layers, Sparkles, Trophy } from "lucide-react";
+import { Award, Coins, Flame, HelpCircle, Layers, Sparkles, Trophy } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getDomainRankTier, getGlobalRankTier, RANK_FORMULA_TOOLTIP } from "@/lib/ranks";
+import { CreditHistoryList } from "@/components/credit-history-list";
 
 export default async function CandidateCreditsPage() {
   const { profile } = await requireRole(["candidate"]);
@@ -204,31 +205,8 @@ export default async function CandidateCreditsPage() {
 
       {/* Credit Ledger */}
       <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
-        <h2 className="text-[15px] font-medium">Credit History</h2>
-        {!transactions || transactions.length === 0 ? (
-          <p className="mt-3 text-[13px] text-[var(--text-muted)]">
-            No credit transactions recorded yet. Pass a module quiz or get a project verified by an Expert Validator to start earning.
-          </p>
-        ) : (
-          <div className="mt-4 divide-y divide-[var(--border)]">
-            {transactions.map((tx) => (
-              <div key={tx.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
-                  <div>
-                    <p className="text-[13px] font-medium">{tx.reason}</p>
-                    <p className="font-mono text-[11px] text-[var(--text-faint)]">
-                      {tx.category} · {new Date(tx.created_at).toLocaleDateString()}
-                    </p>
-                  </div>
-                </div>
-                <span className="font-mono text-[13px] font-semibold text-[#10B981]">
-                  {tx.amount >= 0 ? `+${tx.amount}` : tx.amount}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+        <h2 className="text-[15px] font-medium">Credit History ({transactions?.length || 0})</h2>
+        <CreditHistoryList transactions={transactions || []} />
       </div>
     </div>
   );

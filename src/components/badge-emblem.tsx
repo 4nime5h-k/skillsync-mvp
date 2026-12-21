@@ -44,13 +44,13 @@ function getDomainTheme(name: string): DomainTheme & { shapeIdx: number; ringIdx
   const [p, s] = PALETTES[h % PALETTES.length];
   let glyph: DomainTheme["glyph"] = "check";
   if (n.includes("ui") || n.includes("ux") || n.includes("figma") || n.includes("design")) glyph = "uiux";
-  else if (n.includes("cloud") || n.includes("aws") || n.includes("azure")) glyph = "cloud";
+  else if (n.includes("cloud") || n.includes("aws") || n.includes("azure") || n.includes("migration")) glyph = "cloud";
   else if (n.includes("sec") || n.includes("cyber") || n.includes("owasp") || n.includes("auth")) glyph = "security";
   else if (n.includes("ai") || n.includes("ml") || n.includes("data") || n.includes("python")) glyph = "ai";
   else if (n.includes("sql") || n.includes("db") || n.includes("backend") || n.includes("api") || n.includes("system")) glyph = "data";
   else if (n.includes("android") || n.includes("kotlin") || n.includes("mobile")) glyph = "mobile";
-  else if (n.includes("devops") || n.includes("docker") || n.includes("linux") || n.includes("git")) glyph = "devops";
-  else if (n.includes("html") || n.includes("css") || n.includes("js") || n.includes("react") || n.includes("frontend")) glyph = "code";
+  else if (n.includes("devops") || n.includes("docker") || n.includes("linux") || n.includes("git") || n.includes("net")) glyph = "devops";
+  else if (n.includes("html") || n.includes("css") || n.includes("js") || n.includes("javascript") || n.includes("react") || n.includes("frontend") || n.includes("web") || n.includes("layout")) glyph = "code";
 
   return {
     primary: p,
@@ -72,7 +72,6 @@ function CrestShape({
 }) {
   switch (shapeIdx) {
     case 1:
-      // Hexagon Crest
       return (
         <polygon
           points="28,3 49,15.5 49,40.5 28,53 7,40.5 7,15.5"
@@ -82,7 +81,6 @@ function CrestShape({
         />
       );
     case 2:
-      // Octagon Medal
       return (
         <polygon
           points="19,4 37,4 52,19 52,37 37,52 19,52 4,37 4,19"
@@ -92,7 +90,6 @@ function CrestShape({
         />
       );
     case 3:
-      // Diamond Emblem
       return (
         <polygon
           points="28,3 53,28 28,53 3,28"
@@ -102,7 +99,6 @@ function CrestShape({
         />
       );
     case 4:
-      // Crowned Circle Seal
       return (
         <g>
           <circle
@@ -125,7 +121,6 @@ function CrestShape({
         </g>
       );
     default:
-      // Classic Shield
       return (
         <path
           d="M28 3L7 12V27C7 40 16 50.5 28 53.5C40 50.5 49 40 49 27V12L28 3Z"
@@ -137,72 +132,94 @@ function CrestShape({
   }
 }
 
+/**
+ * Logical domain-authentic icons inside each badge:
+ * - Cloud: Cloud + Server Rack
+ * - Web/Frontend: Browser Frame + < />
+ * - UI/UX: Vector Pen Nib + Bezier Handles
+ * - Security: Padlock + Keyhole
+ * - DevOps/Linux: Terminal >_ + Network Nodes
+ * - Backend/Data: Database Stack + API Node
+ * - AI/ML: Neural Graph
+ * - Mobile: Smartphone + App Grid
+ */
 function DomainGlyph({ glyph, color }: { glyph: DomainTheme["glyph"]; color: string }) {
   switch (glyph) {
-    case "uiux":
+    case "cloud":
       return (
-        <g stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M28 16L36 28L28 40L20 28Z" fill={`${color}26`} />
-          <circle cx="28" cy="28" r="2.5" fill={color} />
+        <g stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path
+            d="M20 27H36C38.2 27 40 25.2 40 23C40 21 38.5 19.3 36.6 19C35.9 16.2 33.4 14 30.3 14C26.9 14 24.1 16.6 23.8 19.9C21.6 20.3 20 22.1 20 24.3C20 25.8 20.8 27 20 27Z"
+            fill={`${color}26`}
+          />
+          <rect x="19" y="30" width="18" height="4.5" rx="1.2" fill={`${color}22`} />
+          <rect x="19" y="36" width="18" height="4.5" rx="1.2" fill={`${color}22`} />
+          <circle cx="22.5" cy="32.2" r="0.9" fill={color} />
+          <circle cx="22.5" cy="38.2" r="0.9" fill={color} />
         </g>
       );
     case "code":
       return (
-        <g stroke={color} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M23 22L17 28L23 34" />
-          <path d="M33 22L39 28L33 34" />
-          <path d="M30 20L26 36" />
+        <g stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="16" y="17" width="24" height="22" rx="3" fill={`${color}1E`} />
+          <line x1="16" y1="22.5" x2="40" y2="22.5" />
+          <path d="M23.5 27.5L20 30.5L23.5 33.5" />
+          <path d="M32.5 27.5L36 30.5L32.5 33.5" />
+          <path d="M29.2 26.5L26.8 34.5" />
         </g>
       );
-    case "cloud":
+    case "uiux":
       return (
-        <path
-          d="M21 34H36C38.8 34 41 31.8 41 29C41 26.5 39.2 24.4 36.8 24C36 20.6 32.9 18 29.2 18C25.1 18 21.8 21.1 21.5 25.1C18.9 25.6 17 27.8 17 30.5C17 32.5 18.8 34 21 34Z"
-          fill={`${color}28`}
-          stroke={color}
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
+        <g stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="18" y1="20" x2="38" y2="20" strokeDasharray="2 2" />
+          <circle cx="18" cy="20" r="1.8" fill={color} />
+          <circle cx="38" cy="20" r="1.8" fill={color} />
+          <path d="M28 21L34.5 30.5L31 38H25L21.5 30.5L28 21Z" fill={`${color}28`} />
+          <circle cx="28" cy="29.5" r="1.8" fill={color} />
+        </g>
       );
     case "security":
       return (
-        <g stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="21" y="25" width="14" height="11" rx="2.5" fill={`${color}28`} />
-          <path d="M24 25V21.5C24 19.3 25.8 17.5 28 17.5C30.2 17.5 32 19.3 32 21.5V25" />
-          <circle cx="28" cy="30.5" r="1.5" fill={color} />
+        <g stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="20" y="25" width="16" height="12" rx="2.5" fill={`${color}28`} />
+          <path d="M23.5 25V21C23.5 18.5 25.5 16.5 28 16.5C30.5 16.5 32.5 18.5 32.5 21V25" />
+          <circle cx="28" cy="30.5" r="1.6" fill={color} />
+          <line x1="28" y1="32" x2="28" y2="34.2" />
         </g>
       );
     case "ai":
       return (
-        <g stroke={color} strokeWidth="1.9" strokeLinecap="round">
-          <circle cx="28" cy="20" r="2.2" fill={color} />
-          <circle cx="20" cy="31" r="2.2" fill={color} />
-          <circle cx="36" cy="31" r="2.2" fill={color} />
-          <circle cx="28" cy="37" r="2.2" fill={color} />
-          <path d="M28 22.2V34.8M21.8 29.6L26.5 21.5M34.2 29.6L29.5 21.5M21.8 32L26.2 35.8M34.2 32L29.8 35.8" />
+        <g stroke={color} strokeWidth="1.8" strokeLinecap="round">
+          <circle cx="28" cy="18" r="2.2" fill={color} />
+          <circle cx="19" cy="28" r="2.2" fill={color} />
+          <circle cx="37" cy="28" r="2.2" fill={color} />
+          <circle cx="28" cy="38" r="2.2" fill={color} />
+          <path d="M28 20.2V35.8M21 26.8L26.4 19.6M35 26.8L29.6 19.6M21 29.2L26.4 36.4M35 29.2L29.6 36.4" />
         </g>
       );
     case "data":
       return (
-        <g stroke={color} strokeWidth="2" fill={`${color}22`}>
-          <ellipse cx="28" cy="20.5" rx="9" ry="3.2" />
-          <path d="M19 20.5V34.5C19 36.3 23 37.7 28 37.7C33 37.7 37 36.3 37 34.5V20.5" />
-          <path d="M19 27.5C19 29.3 23 30.7 28 30.7C33 30.7 37 29.3 37 27.5" fill="none" />
+        <g stroke={color} strokeWidth="1.8" fill={`${color}22`}>
+          <ellipse cx="28" cy="19.5" rx="9.5" ry="3.2" />
+          <path d="M18.5 19.5V35.5C18.5 37.3 22.8 38.7 28 38.7C33.2 38.7 37.5 37.3 37.5 35.5V19.5" />
+          <path d="M18.5 27.5C18.5 29.3 22.8 30.7 28 30.7C33.2 30.7 37.5 29.3 37.5 27.5" fill="none" />
         </g>
       );
     case "mobile":
       return (
-        <g stroke={color} strokeWidth="2" strokeLinecap="round">
-          <rect x="21.5" y="17" width="13" height="22" rx="2.5" fill={`${color}22`} />
-          <line x1="26" y1="35" x2="30" y2="35" />
+        <g stroke={color} strokeWidth="1.9" strokeLinecap="round">
+          <rect x="21" y="16" width="14" height="24" rx="2.8" fill={`${color}22`} />
+          <rect x="24" y="20" width="3.2" height="3.2" rx="0.6" fill={color} />
+          <rect x="28.8" y="20" width="3.2" height="3.2" rx="0.6" fill={color} />
+          <line x1="25.5" y1="36" x2="30.5" y2="36" />
         </g>
       );
     case "devops":
       return (
-        <g stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="18" y="19" width="20" height="18" rx="3" fill={`${color}22`} />
-          <path d="M22.5 25L26 28L22.5 31" />
-          <line x1="28.5" y1="31" x2="33.5" y2="31" />
+        <g stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="17" y="18" width="22" height="19" rx="3" fill={`${color}22`} />
+          <path d="M21.5 24.5L25 27.5L21.5 30.5" />
+          <line x1="27.5" y1="30.5" x2="33.5" y2="30.5" />
         </g>
       );
     default:
@@ -242,35 +259,15 @@ export function BadgeEmblem({
         }}
         className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
       >
-        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none">
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 56 56" fill="none">
           <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+            <linearGradient id={gradId} x1="8" y1="4" x2="48" y2="52" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor={theme.primary} />
               <stop offset="100%" stopColor={theme.secondary} />
             </linearGradient>
           </defs>
-          {theme.shapeIdx % 2 === 0 ? (
-            <path
-              d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z"
-              stroke={`url(#${gradId})`}
-              strokeWidth="2"
-              fill={`${theme.primary}28`}
-            />
-          ) : (
-            <polygon
-              points="12,2 21,7 21,17 12,22 3,17 3,7"
-              stroke={`url(#${gradId})`}
-              strokeWidth="2"
-              fill={`${theme.primary}28`}
-            />
-          )}
-          <path
-            d="M9 12.2L11.2 14.4L15.5 9.8"
-            stroke={theme.primary}
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <CrestShape shapeIdx={theme.shapeIdx} gradId={gradId} primary={theme.primary} />
+          <DomainGlyph glyph={theme.glyph} color={theme.primary} />
         </svg>
         <span>{badgeName}</span>
       </span>
@@ -295,15 +292,7 @@ export function BadgeEmblem({
             </defs>
             <CrestShape shapeIdx={theme.shapeIdx} gradId={gradId} primary={theme.primary} />
             {theme.ringIdx === 1 && (
-              <circle cx="28" cy="28" r="14" stroke={`${theme.secondary}55`} strokeWidth="1" />
-            )}
-            {theme.ringIdx === 2 && (
-              <polygon
-                points="28,11 40,18 40,36 28,43 16,36 16,18"
-                fill="none"
-                stroke={`${theme.primary}55`}
-                strokeWidth="1"
-              />
+              <circle cx="28" cy="28" r="15" stroke={`${theme.secondary}55`} strokeWidth="1" />
             )}
             <DomainGlyph glyph={theme.glyph} color={theme.primary} />
           </svg>

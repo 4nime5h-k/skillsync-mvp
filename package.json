@@ -9,6 +9,12 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.31",
+    "@astryxdesign/theme-gothic": "^0.7.31",
+    "@astryxdesign/theme-neutral": "^0.7.31",
+    "@astryxdesign/theme-stone": "^0.7.31",
+    "@astryxdesign/theme-y2k": "^0.7.31",
+    "@stylexjs/stylex": "^0.19.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.109.0",
     "lucide-react": "^1.94.0",
@@ -17,6 +23,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.4.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

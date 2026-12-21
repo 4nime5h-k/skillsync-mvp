@@ -37,6 +37,7 @@ import { SkillSyncLogo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 import { OnboardingTour } from "./onboarding-tour";
 import { CommandSearchModal } from "./command-search";
+import { UserAvatar } from "./user-avatar";
 
 type NavIconName =
   | "home"
@@ -612,9 +613,16 @@ export function PortalShell({
             <Link
               href={`/${profile.role}/profile`}
               title={`Open ${roleLabel(profile.role)} Profile (${profile.email})`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] font-mono text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
+              className="inline-flex rounded-full transition hover:opacity-90"
             >
-              {initials}
+              <UserAvatar
+                avatarId={profile.avatar_id}
+                name={profile.full_name}
+                username={profile.username}
+                sizeClass="h-8 w-8"
+                textClass="text-[11px]"
+                borderClass="border border-[var(--border-strong)]"
+              />
             </Link>
           </div>
         </header>
