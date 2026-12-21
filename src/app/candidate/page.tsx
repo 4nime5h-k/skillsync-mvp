@@ -7,6 +7,8 @@ import { RoadmapFlowchart } from "@/components/roadmap-flowchart";
 import { applyLiveRoadmapStatus } from "@/lib/roadmap";
 import { RoadmapNode } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 export default async function CandidateHomePage() {
   const { profile } = await requireRole(["candidate"]);
   const supabase = await createClient();
@@ -31,7 +33,7 @@ export default async function CandidateHomePage() {
       .from("enrollments")
       .select("*, flows(id, title, slug, badge_name)")
       .eq("user_id", profile.id)
-      .order("created_at", { ascending: true }),
+      .order("created_at", { ascending: false }),
     supabase.from("flow_steps").select("id, flow_id, step_order, title"),
     supabase
       .from("step_progress")
@@ -100,27 +102,37 @@ export default async function CandidateHomePage() {
         )
       : [];
 
-  const flowSummaries = activeEnrollments.map((enr) => {
-    const stepsForFlow = (allSteps || [])
-      .filter((s) => s.flow_id === enr.flow_id)
-      .sort((a, b) => a.step_order - b.step_order);
-    const doneCount = stepsForFlow.filter((s) => completedStepIds.has(s.id)).length;
-    const pct =
-      stepsForFlow.length > 0 ? Math.round((doneCount / stepsForFlow.length) * 100) : 0;
-    const nextStep =
-      stepsForFlow.find((s) => !completedStepIds.has(s.id)) || stepsForFlow[0];
-    const flowObj = enr.flows as { title?: string; badge_name?: string } | null;
-    return {
-      flowId: enr.flow_id,
-      title: flowObj?.title || "Flow",
-      badgeName: flowObj?.badge_name || "",
-      pct,
-      doneCount,
-      totalCount: stepsForFlow.length,
-      mcqPassed: enr.mcq_passed,
-      nextStep,
-    };
-  });
+  const flowSummaries = activeEnrollments
+    .map((enr) => {
+      const stepsForFlow = (allSteps || [])
+        .filter((s) => s.flow_id === enr.flow_id)
+        .sort((a, b) => a.step_order - b.step_order);
+      const doneCount = stepsForFlow.filter((s) => completedStepIds.has(s.id)).length;
+      const pct =
+        stepsForFlow.length > 0 ? Math.round((doneCount / stepsForFlow.length) * 100) : 0;
+      const nextStep =
+        stepsForFlow.find((s) => !completedStepIds.has(s.id)) || stepsForFlow[0];
+      const flowObj = enr.flows as { title?: string; badge_name?: string } | null;
+      const stepTimes = (stepProgress || [])
+        .filter((p) => p.flow_id === enr.flow_id && p.completed_at)
+        .map((p) => new Date(p.completed_at).getTime());
+      const lastActivityMs = Math.max(
+        new Date(enr.created_at || 0).getTime(),
+        ...stepTimes
+      );
+      return {
+        flowId: enr.flow_id,
+        title: flowObj?.title || "Flow",
+        badgeName: flowObj?.badge_name || "",
+        pct,
+        doneCount,
+        totalCount: stepsForFlow.length,
+        mcqPassed: enr.mcq_passed,
+        nextStep,
+        lastActivityMs,
+      };
+    })
+    .sort((a, b) => b.lastActivityMs - a.lastActivityMs);
 
   const resumeFlow = flowSummaries.find((f) => f.pct < 100) || flowSummaries[0] || null;
   const unverifiedSummaries = flowSummaries.filter((f) => !verifiedFlowIds.has(f.flowId));

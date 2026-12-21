@@ -154,7 +154,13 @@ export default function FlowWorkspacePage() {
     } = await supabase.auth.getUser();
     if (user) {
       await supabase.from("enrollments").upsert(
-        { user_id: user.id, flow_id: flowId, status: "active", learning_mode: "fresh" },
+        {
+          user_id: user.id,
+          flow_id: flowId,
+          status: "active",
+          learning_mode: "fresh",
+          created_at: new Date().toISOString(),
+        },
         { onConflict: "user_id,flow_id" }
       );
     }
@@ -189,6 +195,7 @@ export default function FlowWorkspacePage() {
           status: "active",
           placed_level: placedLevel,
           learning_mode: "placed",
+          created_at: new Date().toISOString(),
         },
         { onConflict: "user_id,flow_id" }
       );
