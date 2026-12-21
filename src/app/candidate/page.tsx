@@ -124,6 +124,8 @@ export default async function CandidateHomePage() {
         flowId: enr.flow_id,
         title: flowObj?.title || "Flow",
         badgeName: flowObj?.badge_name || "",
+        learningMode: (enr.learning_mode as string) || "fresh",
+        steps: stepsForFlow,
         pct,
         doneCount,
         totalCount: stepsForFlow.length,
@@ -135,6 +137,33 @@ export default async function CandidateHomePage() {
     .sort((a, b) => b.lastActivityMs - a.lastActivityMs);
 
   const resumeFlow = flowSummaries.find((f) => f.pct < 100) || flowSummaries[0] || null;
+
+  // Build n8n-style nodes for the candidate's currently selected active flow
+  const activeFlowNodes: RoadmapNode[] = resumeFlow
+    ? resumeFlow.steps.map((st, idx) => {
+        const isDone = completedStepIds.has(st.id);
+        const isCurrent = !isDone && resumeFlow.nextStep?.id === st.id;
+        return {
+          stepNumber: idx + 1,
+          flowId: resumeFlow.flowId,
+          title: st.title,
+          badgeName: resumeFlow.badgeName,
+          subSkill: resumeFlow.title,
+          status: isDone ? "completed" : isCurrent ? "gap" : "next_up",
+          statusLabel: isDone ? "Completed" : isCurrent ? "Current Module" : "Upcoming",
+          scorePct: null,
+          reason: isDone
+            ? "Module completed and verified."
+            : isCurrent
+            ? "Continue here to progress toward the 80% final gate."
+            : "Unlocks as you advance through this path.",
+        };
+      })
+    : [];
+
+  const needsPrerequisiteRevision =
+    resumeFlow?.learningMode === "placed" &&
+    liveRoadmapNodes.some((n) => n.status === "gap" || n.status === "revision");
   const unverifiedSummaries = flowSummaries.filter((f) => !verifiedFlowIds.has(f.flowId));
   const weakFlow =
     unverifiedSummaries.length >= 2
@@ -232,15 +261,63 @@ export default async function CandidateHomePage() {
         </div>
       </div>
 
-      {/* Onboarding Screening CTA or Saved Prerequisite Roadmap */}
-      {!latestAttempt ? (
+      {/* Selected Active Path Flowchart OR Prerequisite Roadmap */}
+      {resumeFlow && activeFlowNodes.length > 0 ? (
+        <div className="space-y-4">
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[15px] font-medium">
+                  Your Selected Path — {resumeFlow.title}
+                </h2>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  {resumeFlow.learningMode === "placed"
+                    ? "Placed in the middle — past prerequisite revisions are shown below if needed."
+                    : "Starting from the beginning — follow each module in order."}
+                </p>
+              </div>
+              <Link
+                href={`/candidate/flows/${resumeFlow.flowId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[12px] text-[var(--accent)] hover:underline"
+              >
+                Open Flow Workspace →
+              </Link>
+            </div>
+            <RoadmapFlowchart nodes={activeFlowNodes} />
+          </div>
+
+          {/* Show Prerequisite Roadmap ONLY when candidate started from the middle & needs revision */}
+          {needsPrerequisiteRevision && (
+            <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <div>
+                  <h2 className="text-[15px] font-medium">Recommended Prerequisite Revisions</h2>
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Because you placed past earlier steps, these foundational topics are recommended for review.
+                  </p>
+                </div>
+                <Link href="/candidate/screening" className="text-[12px] text-[var(--accent)] hover:underline">
+                  Retake diagnostic
+                </Link>
+              </div>
+              <RoadmapFlowchart
+                nodes={liveRoadmapNodes
+                  .filter((n) => n.status === "gap" || n.status === "revision")
+                  .slice(0, 6)}
+              />
+            </div>
+          )}
+        </div>
+      ) : !latestAttempt ? (
         <div className="flex flex-col justify-between gap-4 rounded-[12px] border border-[var(--accent)]/40 bg-[var(--accent)]/10 p-5 sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
             <div>
               <p className="text-[14px] font-semibold">Take your 25-Question Onboarding Screening</p>
               <p className="mt-0.5 text-[13px] text-[var(--text-muted)]">
-                Tests granular sub-skills + 5 limit-check questions to build your ordered prerequisite roadmap.
+                Tests granular sub-skills + 5 limit-check questions to build your ordered roadmap.
               </p>
             </div>
           </div>
@@ -257,9 +334,9 @@ export default async function CandidateHomePage() {
           <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h2 className="text-[15px] font-medium">Your Prerequisite Roadmap</h2>
+                <h2 className="text-[15px] font-medium">Recommended Starting Path</h2>
                 <p className="text-[12px] text-[var(--text-muted)]">
-                  Live-synced with your Verified Badges and submissions. Click any node to open it.
+                  Based on your screening results. Pick a flow to begin!
                 </p>
               </div>
               <Link href="/candidate/screening" className="text-[12px] text-[var(--accent)] hover:underline">
