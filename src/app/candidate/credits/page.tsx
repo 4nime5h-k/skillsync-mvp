@@ -69,12 +69,6 @@ export default async function CandidateCreditsPage() {
           >
             <Layers className="h-3.5 w-3.5" /> Earn via Open Projects
           </Link>
-          <Link
-            href="/candidate/community"
-            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
-          >
-            <Trophy className="h-3.5 w-3.5" /> View Leaderboard
-          </Link>
         </div>
       </div>
 

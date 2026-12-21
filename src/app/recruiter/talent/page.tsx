@@ -346,12 +346,6 @@ export default function RecruiterTalentSearchPage() {
                   >
                     Public Showcase <ExternalLink className="h-3 w-3" />
                   </Link>
-                  <Link
-                    href="/recruiter/messages"
-                    className="inline-flex h-8 items-center gap-1 rounded-[6px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)]"
-                  >
-                    <MessageSquare className="h-3 w-3" /> Message
-                  </Link>
                 </div>
               </div>
             );

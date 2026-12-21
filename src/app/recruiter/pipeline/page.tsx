@@ -499,12 +499,6 @@ export default function RecruiterPipelinePage() {
                     >
                       /u/{selected.profiles.username} <ExternalLink className="h-3 w-3" />
                     </Link>
-                    <Link
-                      href="/recruiter/messages"
-                      className="inline-flex items-center gap-1 text-[12px] text-[#F59E0B] hover:underline"
-                    >
-                      <MessageSquare className="h-3 w-3" /> Message Candidate
-                    </Link>
                   </div>
                 )}
               </div>

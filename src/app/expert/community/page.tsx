@@ -1,5 +1,4 @@
-import { CommunityHub } from "@/components/community-hub";
-
-export default function ExpertCommunityPage() {
-  return <CommunityHub currentRole="expert" />;
+import { redirect } from "next/navigation";
+export default function RemovedPage() {
+  redirect("/expert");
 }

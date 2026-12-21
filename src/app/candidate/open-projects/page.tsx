@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, ExternalLink, Layers, X } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, Layers, Sparkles, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { OpenProject } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
@@ -30,6 +30,8 @@ export default function OpenProjectsPage() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+  const [myDomain, setMyDomain] = useState<string | null>(null);
+  const [myDomainTags, setMyDomainTags] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
@@ -38,15 +40,20 @@ export default function OpenProjectsPage() {
       data: { user },
     } = await supabase.auth.getUser();
 
-    const [{ data: projs }, { data: subs }] = await Promise.all([
+    const [{ data: projs }, { data: subs }, { data: prof }] = await Promise.all([
       supabase.from("open_projects").select("*").order("title"),
       user
         ? supabase.from("open_project_submissions").select("*").eq("user_id", user.id)
         : Promise.resolve({ data: [] }),
+      user
+        ? supabase.from("profiles").select("target_track, domain_tags").eq("id", user.id).single()
+        : Promise.resolve({ data: null }),
     ]);
 
     setProjects((projs as OpenProject[]) || []);
     setSubmissions((subs as OpenSub[]) || []);
+    setMyDomain((prof?.target_track as string | null) || null);
+    setMyDomainTags((prof?.domain_tags as string[]) || []);
     setLoading(false);
   };
 
@@ -110,26 +117,46 @@ export default function OpenProjectsPage() {
 
   const allTags = Array.from(new Set(projects.flatMap((p) => p.tags || []))).sort();
 
-  const visible = projects.filter((p) => {
-    const normalizedLevel = p.level === "advanced" ? "advanced" : "basic";
-    const levelOk = levelFilter === "all" || normalizedLevel === levelFilter;
-    const originOk =
-      originFilter === "all" ||
-      (originFilter === "recruiter" && Boolean(p.is_recruiter_designed)) ||
-      (originFilter === "expert" && Boolean(p.is_expert_designed));
-    const tagOk = selectedTag === "All" || (p.tags || []).includes(selectedTag);
-    return levelOk && originOk && tagOk;
-  });
+  const domainLower = (myDomain || "").toLowerCase();
+  const domainTagSet = new Set(myDomainTags.map((t) => t.toLowerCase()));
+  const projectRelevance = (p: OpenProject) => {
+    let score = 0;
+    if (domainLower && (p.track || "").toLowerCase().includes(domainLower)) score += 3;
+    for (const t of p.tags || []) {
+      if (domainTagSet.has(t.toLowerCase())) score += 1;
+    }
+    return score;
+  };
+
+  const visible = projects
+    .filter((p) => {
+      const normalizedLevel = p.level === "advanced" ? "advanced" : "basic";
+      const levelOk = levelFilter === "all" || normalizedLevel === levelFilter;
+      const originOk =
+        originFilter === "all" ||
+        (originFilter === "recruiter" && Boolean(p.is_recruiter_designed)) ||
+        (originFilter === "expert" && Boolean(p.is_expert_designed));
+      const tagOk = selectedTag === "All" || (p.tags || []).includes(selectedTag);
+      return levelOk && originOk && tagOk;
+    })
+    .sort((a, b) => projectRelevance(b) - projectRelevance(a));
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
-            Open Projects ({projects.length})
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
+              Open Projects ({projects.length})
+            </h1>
+            {myDomain && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-0.5 font-mono text-[10px] text-[var(--accent)]">
+                <Sparkles className="h-2.5 w-2.5" /> Tailored for {myDomain}
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            Pick any standalone build challenge on your own, follow the expected build flow, and earn SkillSync Credits.
+            Pick any standalone build challenge on your own, follow the expected build flow, and earn SkillSync Credits after verification.
           </p>
         </div>
 

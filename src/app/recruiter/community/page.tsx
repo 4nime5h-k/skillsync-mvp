@@ -1,5 +1,4 @@
-import { CommunityHub } from "@/components/community-hub";
-
-export default function RecruiterCommunityPage() {
-  return <CommunityHub currentRole="recruiter" />;
+import { redirect } from "next/navigation";
+export default function RemovedPage() {
+  redirect("/recruiter");
 }

@@ -14,6 +14,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { Flow } from "@/lib/types";
 import { getFlowRatingSummary } from "@/lib/ratings";
+import { getAuthenticFlowModules } from "@/lib/flow-curricula";
 import { BadgeEmblem } from "./badge-emblem";
 
 interface StepRow {
@@ -68,6 +69,7 @@ export function FlowViewInsideModal({
 
   const rating = getFlowRatingSummary(flow);
   const isBuildPath = (flow.level_tier ?? 1) >= 2;
+  const displayModules = getAuthenticFlowModules(flow, steps);
 
   return (
     <div
@@ -132,7 +134,7 @@ export function FlowViewInsideModal({
                 <Layers className="h-3 w-3" /> Modules
               </div>
               <p className="mt-1 text-[13px] font-semibold">
-                {steps.length || 5} Guided Steps
+                {displayModules.length} Guided Steps
               </p>
               <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                 180-day active module validity
@@ -169,13 +171,9 @@ export function FlowViewInsideModal({
             </p>
             {loadingSteps ? (
               <p className="text-[12px] text-[var(--text-muted)]">Loading modules...</p>
-            ) : steps.length === 0 ? (
-              <p className="text-[12px] text-[var(--text-muted)]">
-                Modules are loaded inside the flow workspace.
-              </p>
             ) : (
               <div className="space-y-2">
-                {steps.map((s) => (
+                {displayModules.map((s) => (
                   <div
                     key={s.id}
                     className="flex items-start justify-between gap-3 rounded-[8px] border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5"
@@ -193,9 +191,14 @@ export function FlowViewInsideModal({
                         </p>
                       )}
                     </div>
-                    <span className="shrink-0 rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-faint)]">
-                      {s.level}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="font-mono text-[10px] text-[var(--text-faint)]">
+                        {s.duration}
+                      </span>
+                      <span className="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-faint)]">
+                        {s.level}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>

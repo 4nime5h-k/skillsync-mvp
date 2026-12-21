@@ -1,5 +1,4 @@
-import { MessagesInbox } from "@/components/messages-inbox";
-
-export default function ExpertMessagesPage() {
-  return <MessagesInbox />;
+import { redirect } from "next/navigation";
+export default function RemovedPage() {
+  redirect("/expert");
 }

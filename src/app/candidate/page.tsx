@@ -202,9 +202,18 @@ export default async function CandidateHomePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
-            Welcome back, {profile.full_name || profile.username}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
+              Welcome back, {profile.full_name || profile.username}
+            </h1>
+            <Link
+              href="/candidate/profile"
+              title="Change primary domain in Profile"
+              className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20"
+            >
+              Domain: {profile.target_track || "Not set (Pick Domain)"}
+            </Link>
+          </div>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
             {latestAttempt ? (
               <>

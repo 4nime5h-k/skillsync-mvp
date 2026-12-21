@@ -106,17 +106,8 @@ export function CommandSearchModal({
         });
       }
 
-      for (const c of comms || []) {
-        items.push({
-          id: `comm-${c.id}`,
-          category: "Community",
-          title: c.name,
-          subtitle: c.description,
-          href: `/${role}/community`,
-        });
-      }
-
       for (const p of profs || []) {
+        if (p.role === "recruiter") continue;
         items.push({
           id: `prof-${p.id}`,
           category: "Builder",

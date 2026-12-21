@@ -346,6 +346,9 @@ export default function CandidateProfilePage() {
                   : "CS & Tech Builder on SkillSync")}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-3 text-[12px] text-[var(--text-muted)]">
+              <span className="rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--accent)]">
+                Domain: {profile.target_track || "All Domains"}
+              </span>
               {profile.location && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3.5 w-3.5" /> {profile.location}

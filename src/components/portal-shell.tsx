@@ -95,8 +95,6 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Credits", href: "/candidate/credits", icon: "credits", section: "Build & Earn" },
     { label: "Credentials", href: "/candidate/credentials", icon: "credentials", section: "Build & Earn" },
     { label: "Jobs", href: "/candidate/jobs", icon: "jobs", section: "Connect" },
-    { label: "Community", href: "/candidate/community", icon: "community", section: "Connect" },
-    { label: "Messages", href: "/candidate/messages", icon: "messages", section: "Connect" },
     { label: "Profile", href: "/candidate/profile", icon: "profile", section: "Connect" },
   ],
   expert: [
@@ -104,8 +102,6 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Review Queue", href: "/expert/reviews", icon: "reviews", section: "Validate" },
     { label: "My Flows", href: "/expert/flows", icon: "flows", section: "Create" },
     { label: "Open Projects", href: "/expert/open-projects", icon: "openProjects", section: "Create" },
-    { label: "Community", href: "/expert/community", icon: "community", section: "Connect" },
-    { label: "Messages", href: "/expert/messages", icon: "messages", section: "Connect" },
     { label: "Profile", href: "/expert/profile", icon: "profile", section: "Connect" },
   ],
   recruiter: [
@@ -115,8 +111,6 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Talent Search", href: "/recruiter/talent", icon: "search", section: "Hire" },
     { label: "Sponsored Flows", href: "/recruiter/flows", icon: "flows", section: "Sponsor" },
     { label: "Open Challenges", href: "/recruiter/open-projects", icon: "openProjects", section: "Sponsor" },
-    { label: "Community", href: "/recruiter/community", icon: "community", section: "Connect" },
-    { label: "Messages", href: "/recruiter/messages", icon: "messages", section: "Connect" },
     { label: "Company Profile", href: "/recruiter/profile", icon: "company", section: "Connect" },
   ],
 };
@@ -518,15 +512,9 @@ export function PortalShell({
                         },
                         {
                           label: "Get Verified by Expert",
-                          pts: "+100",
+                          pts: "Badge",
                           sub: "Submit flow project & earn badge",
                           href: "/candidate/projects",
-                        },
-                        {
-                          label: "Share in Community",
-                          pts: "+5",
-                          sub: "Post a showcase in c/channels",
-                          href: "/candidate/community",
                         },
                       ].map((way) => (
                         <button

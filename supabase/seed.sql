@@ -2263,3 +2263,233 @@ insert into public.open_projects (title, slug, track, level, description, build_
     true
   )
 on conflict (slug) do nothing;
+
+-- ============================================================================
+-- 9. ADDITIONAL PROFESSIONAL-GRADE FLOWS, OPEN PROJECTS & BADGE-GATED JOBS
+-- ============================================================================
+insert into public.flows (id, slug, title, description, badge_name, track, sub_skill, level_tier, is_paid, price_usd, is_expert_designed, submission_link_type, required_tags, pass_threshold, status, project_title, project_brief, project_requirements, expected_deliverables) values
+  (
+    '20000000-0000-0000-0000-000000000903',
+    'distributed-caching-rate-limiting',
+    'Distributed Caching & Rate Limiting',
+    'Production-grade backend scaling: Redis cache-aside, stampede protection, sliding-window rate limiters, and circuit breakers.',
+    'Systems Scaling Pro',
+    'System Design',
+    'Caching & Rate Limiting',
+    3,
+    true,
+    29,
+    true,
+    'github',
+    array['Redis', 'System Design', 'Node.js', 'Rate Limiting'],
+    80,
+    'published',
+    'Multi-Tier Redis Rate Limiter & Cache Proxy',
+    'Implement a token-bucket & sliding-window rate limiter middleware backed by Redis Lua scripts with p99 latency benchmarks.',
+    array['Atomic Redis Lua rate limit check', 'X-RateLimit-* response headers', 'Cache-aside with TTL jitter'],
+    array['GitHub Repository URL', 'Load test benchmark README']
+  ),
+  (
+    '20000000-0000-0000-0000-000000000904',
+    'zero-trust-api-appsec',
+    'Zero-Trust API Security & OWASP Defense',
+    'Hands-on AppSec engineering: prevent IDOR, SSRF, broken JWT validation, and SQL injection in modern REST/GraphQL APIs.',
+    'Zero-Trust AppSec Verified',
+    'Cybersecurity',
+    'API Security',
+    2,
+    true,
+    24,
+    true,
+    'github',
+    array['OWASP Top 10', 'AppSec', 'Auth', 'JWT'],
+    80,
+    'published',
+    'Hardened Multi-Tenant Auth Gateway',
+    'Audit and patch a vulnerable API gateway: enforce RBAC, short-lived JWT rotation, CSRF protection, and strict input schemas.',
+    array['Eliminate IDOR & privilege escalation', 'Strict Zod/schema validation on all endpoints', 'Security audit report in SECURITY.md'],
+    array['GitHub Repository URL', 'Security Audit Report']
+  ),
+  (
+    '20000000-0000-0000-0000-000000000905',
+    'production-rag-eval-pipelines',
+    'Production RAG & LLM Evaluation Pipelines',
+    'Build retrieval-augmented generation systems with hybrid chunking, vector indexing, citation grounding, and automated evals.',
+    'RAG Engineer Verified',
+    'AI Engineer',
+    'RAG & Evaluations',
+    3,
+    true,
+    34,
+    true,
+    'github',
+    array['Python', 'RAG', 'LLMs', 'Vector DB'],
+    80,
+    'published',
+    'Citation-Grounded Technical Docs Assistant',
+    'Build a hybrid BM25 + vector RAG pipeline over technical docs with faithfulness/relevance eval metrics and hallucination guardrails.',
+    array['Hybrid retrieval + reranking', 'Inline source citations per answer', 'Automated eval suite (precision@k, groundedness)'],
+    array['GitHub Repository URL', 'Eval Benchmark Results']
+  ),
+  (
+    '20000000-0000-0000-0000-000000000906',
+    'kubernetes-gitops-observability',
+    'Kubernetes, GitOps & OpenTelemetry',
+    'Deploy resilient containerized workloads with readiness probes, HPA autoscaling, Prometheus metrics, and OpenTelemetry traces.',
+    'Cloud Native Ops Verified',
+    'DevOps & Cloud',
+    'Kubernetes & Observability',
+    3,
+    false,
+    0,
+    true,
+    'github',
+    array['Kubernetes', 'Docker', 'CI/CD', 'Observability'],
+    80,
+    'published',
+    'Auto-Scaling Microservice with OTel Traces',
+    'Package a 2-service app with multi-stage Dockerfiles, Kubernetes Deployment + HPA manifests, and OpenTelemetry trace export.',
+    array['Non-root multi-stage Docker images', 'Liveness & readiness probes configured', 'Prometheus /metrics endpoint + Grafana JSON'],
+    array['GitHub Repository URL', 'Architecture & Runbook README']
+  )
+on conflict (id) do nothing;
+
+insert into public.flow_steps (flow_id, step_order, level, title, resource_label, resource_url, description) values
+  ('20000000-0000-0000-0000-000000000903', 1, 'beginner', 'Caching Strategies: Cache-Aside vs Write-Through', 'Redis Docs', 'https://redis.io/docs/latest/', 'Master eviction policies, TTL jitter, and preventing cache stampedes.'),
+  ('20000000-0000-0000-0000-000000000903', 2, 'intermediate', 'Token Bucket & Sliding Window Rate Limiters', 'System Design Primer', 'https://roadmap.sh/system-design', 'Design distributed rate limiters with atomic Redis Lua scripts.'),
+  ('20000000-0000-0000-0000-000000000903', 3, 'advanced', 'Circuit Breakers, Backpressure & Benchmarking', 'Cloudflare Blog', 'https://roadmap.sh/backend', 'Measure p95/p99 latency and protect upstream databases under load spikes.'),
+  ('20000000-0000-0000-0000-000000000904', 1, 'beginner', 'OWASP API Security Top 10 Breakdown', 'OWASP API Top 10', 'https://owasp.org/API-Security/', 'Identify Broken Object Level Authorization (BOLA/IDOR) and auth flaws.'),
+  ('20000000-0000-0000-0000-000000000904', 2, 'intermediate', 'JWT Hardening, Rotation & CSRF Defenses', 'PortSwigger Academy', 'https://portswigger.net/web-security', 'Implement short-lived access tokens, refresh rotation, and SameSite cookies.'),
+  ('20000000-0000-0000-0000-000000000904', 3, 'advanced', 'Threat Modeling & Automated Security Regression Tests', 'OWASP Cheat Sheets', 'https://cheatsheetseries.owasp.org/', 'Write automated integration tests proving unauthorized access is blocked.'),
+  ('20000000-0000-0000-0000-000000000905', 1, 'beginner', 'Embeddings, Chunking & Vector Indexing', 'Pinecone / pgvector', 'https://supabase.com/docs/guides/ai', 'Compare semantic chunking strategies and cosine vs inner-product indexing.'),
+  ('20000000-0000-0000-0000-000000000905', 2, 'intermediate', 'Hybrid Search (BM25 + Dense) & Reranking', 'Anthropic / OpenAI Docs', 'https://roadmap.sh/ai-engineer', 'Combine lexical and vector retrieval to eliminate missed exact-match terms.'),
+  ('20000000-0000-0000-0000-000000000905', 3, 'advanced', 'RAG Evaluation: Faithfulness & Groundedness', 'Ragas Docs', 'https://roadmap.sh/ai-engineer', 'Build reproducible golden datasets to catch regressions before deploy.'),
+  ('20000000-0000-0000-0000-000000000906', 1, 'beginner', 'Multi-Stage Dockerfiles & Distroless Images', 'Docker Docs', 'https://docs.docker.com/build/building/multi-stage/', 'Shrink container images by 80% and run as non-root users.'),
+  ('20000000-0000-0000-0000-000000000906', 2, 'intermediate', 'Kubernetes Deployments, Probes & HPA', 'Kubernetes Docs', 'https://kubernetes.io/docs/home/', 'Configure liveness/readiness probes and CPU/memory horizontal autoscaling.'),
+  ('20000000-0000-0000-0000-000000000906', 3, 'advanced', 'OpenTelemetry Traces & Prometheus Alerting', 'OpenTelemetry Docs', 'https://opentelemetry.io/docs/', 'Correlate distributed HTTP traces with latency histograms.')
+on conflict do nothing;
+
+insert into public.flow_mcqs (flow_id, question, options_json, correct_answer) values
+  ('20000000-0000-0000-0000-000000000903', 'Why add random jitter to cache TTLs in high-traffic systems?', '["To prevent synchronized cache stampedes against the database", "To increase memory fragmentation", "To disable Redis persistence", "To slow down GET requests"]'::jsonb, 'To prevent synchronized cache stampedes against the database'),
+  ('20000000-0000-0000-0000-000000000904', 'What is the most effective defense against IDOR (Broken Object Level Authorization)?', '["Verify resource ownership against the authenticated user/tenant ID on every server query", "Use base64-encoded IDs in URLs", "Hide the button in React", "Only check role in localStorage"]'::jsonb, 'Verify resource ownership against the authenticated user/tenant ID on every server query'),
+  ('20000000-0000-0000-0000-000000000905', 'Why combine BM25 lexical search with dense vector embeddings in RAG?', '["Exact identifiers, error codes, and acronyms match lexically while concepts match semantically", "It reduces vector dimensions to zero", "It skips chunking completely", "It removes the need for prompts"]'::jsonb, 'Exact identifiers, error codes, and acronyms match lexically while concepts match semantically'),
+  ('20000000-0000-0000-0000-000000000906', 'What happens if a Kubernetes pod fails its readinessProbe but passes livenessProbe?', '["Kubernetes removes the pod from Service endpoints without restarting it", "Kubernetes deletes the entire cluster", "The pod receives double traffic", "Docker rebuilds the image"]'::jsonb, 'Kubernetes removes the pod from Service endpoints without restarting it')
+on conflict do nothing;
+
+insert into public.open_projects (title, slug, track, level, description, build_guide, tags, credits_reward, resource_url, is_expert_designed, is_recruiter_designed) values
+  (
+    'Real-Time Collaborative Markdown Editor (CRDT / WebSockets)',
+    'collab-markdown-crdt',
+    'Full Stack Development',
+    'advanced',
+    'Build a multi-user live Markdown editor with conflict-free cursor sync, presence indicators, and persistent document snapshots.',
+    array['1. Set up Yjs or WebSocket room state synchronization.', '2. Render live split-pane Markdown preview with syntax highlighting.', '3. Persist document snapshots to PostgreSQL / Supabase.', '4. Deploy live demo on Vercel and share GitHub + live URL.'],
+    array['TypeScript', 'WebSockets', 'Next.js', 'System Design'],
+    150,
+    'https://docs.yjs.dev/',
+    true,
+    false
+  ),
+  (
+    'SQL Query Plan Visualizer & Index Advisor',
+    'sql-explain-visualizer',
+    'Backend Development',
+    'advanced',
+    'Create a developer tool that parses PostgreSQL EXPLAIN ANALYZE JSON output, highlights sequential scans, and suggests composite indexes.',
+    array['1. Accept EXPLAIN (ANALYZE, FORMAT JSON) input from users.', '2. Render an interactive execution tree showing node cost & actual rows.', '3. Flag high-cost Seq Scans and recommend targeted indexes.', '4. Deploy live tool with sample query presets.'],
+    array['PostgreSQL', 'TypeScript', 'Performance', 'Backend'],
+    135,
+    'https://www.postgresql.org/docs/current/using-explain.html',
+    true,
+    false
+  ),
+  (
+    'Zero-Dependency WCAG Contrast & Token Auditor',
+    'wcag-token-auditor',
+    'UX Design',
+    'basic',
+    'Build a web/Figma utility that checks foreground/background token pairs against WCAG AA & AAA contrast ratios and suggests accessible fixes.',
+    array['1. Implement relative luminance and WCAG contrast ratio math.', '2. Support JSON/CSS variable import for light & dark themes.', '3. Auto-suggest nearest passing hex color when a pair fails AA.', '4. Deploy live on Vercel and submit GitHub repo.'],
+    array['WCAG AA', 'Design System', 'TypeScript', 'Accessibility'],
+    85,
+    'https://www.w3.org/TR/WCAG21/',
+    false,
+    true
+  ),
+  (
+    'Container Vulnerability Scanner CLI',
+    'container-vuln-cli',
+    'Cybersecurity',
+    'advanced',
+    'Build a CLI tool that inspects Docker image layers/SBOMs against OSV/CVE feeds and outputs a SARIF security report for CI.',
+    array['1. Parse package manifests (package-lock.json / requirements.txt) from image layers.', '2. Query the free OSV.dev API in batches for known CVEs.', '3. Output severity-ranked table + exit code 1 on Critical CVEs.', '4. Add GitHub Actions workflow example in README.'],
+    array['Docker', 'AppSec', 'CLI', 'CI/CD'],
+    140,
+    'https://osv.dev/',
+    true,
+    false
+  )
+on conflict (slug) do nothing;
+
+insert into public.jobs (id, title, company, location, employment_type, salary_range, description, required_badges, required_tags, status) values
+  (
+    '60000000-0000-0000-0000-000000000013',
+    'Staff-Track Systems & Caching Engineer',
+    'Hyperion Cloud',
+    'Remote',
+    'Full-time',
+    '$135k - $165k',
+    'Architect low-latency Redis caching layers, distributed rate limiters, and resilient API gateways serving 50k+ RPS.',
+    array['Systems Scaling Pro', 'API Builder'],
+    array['Redis', 'System Design', 'Node.js', 'Rate Limiting'],
+    'open'
+  ),
+  (
+    '60000000-0000-0000-0000-000000000014',
+    'Application Security Engineer (API & Auth)',
+    'Sentinel Guard',
+    'Remote',
+    'Full-time',
+    '$115k - $145k',
+    'Lead threat modeling, zero-trust API reviews, JWT/OAuth hardening, and automated security regression suites.',
+    array['Zero-Trust AppSec Verified'],
+    array['OWASP Top 10', 'AppSec', 'Auth', 'JWT'],
+    'open'
+  ),
+  (
+    '60000000-0000-0000-0000-000000000015',
+    'Applied AI Engineer (RAG & Evaluations)',
+    'VectorWorks AI',
+    'Hybrid',
+    'Full-time',
+    '$125k - $160k',
+    'Design citation-grounded RAG pipelines, hybrid search architectures, and automated LLM evaluation harnesses.',
+    array['RAG Engineer Verified'],
+    array['Python', 'RAG', 'LLMs', 'Vector DB'],
+    'open'
+  ),
+  (
+    '60000000-0000-0000-0000-000000000016',
+    'Platform & Kubernetes Engineer',
+    'CloudScale Inc',
+    'Remote',
+    'Full-time',
+    '$115k - $145k',
+    'Own Kubernetes cluster reliability, GitOps CI/CD pipelines, and OpenTelemetry observability across microservices.',
+    array['Cloud Native Ops Verified'],
+    array['Kubernetes', 'Docker', 'CI/CD', 'Observability'],
+    'open'
+  ),
+  (
+    '60000000-0000-0000-0000-000000000017',
+    'Full-Stack TypeScript Engineer (Next.js)',
+    'Northstar Labs',
+    'Remote',
+    'Full-time',
+    '$105k - $135k',
+    'Ship multi-tenant Next.js App Router products backed by PostgreSQL Row-Level Security and clean design systems.',
+    array['Northstar Full-Stack Ready'],
+    array['Next.js', 'TypeScript', 'Supabase', 'Auth'],
+    'open'
+  )
+on conflict (id) do nothing;
