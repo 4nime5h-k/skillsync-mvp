@@ -24,6 +24,20 @@ interface SubmissionItem {
   flows: { id: string; title: string; badge_name: string } | null;
 }
 
+interface OpenSubItem {
+  id: string;
+  user_id: string;
+  project_id: string;
+  submission_url: string;
+  explanation: string;
+  tags: string[];
+  status: string;
+  credits_awarded: number;
+  created_at?: string;
+  profiles: { id: string; full_name: string; username: string; email: string } | null;
+  open_projects: { id: string; title: string; credits_reward: number; level: string } | null;
+}
+
 interface OpenJob {
   id: string;
   recruiter_id: string | null;
@@ -33,9 +47,11 @@ interface OpenJob {
 
 export default function ExpertReviewsPage() {
   const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
-  const [filterTab, setFilterTab] = useState<"pending" | "approved">("pending");
+  const [openSubs, setOpenSubs] = useState<OpenSubItem[]>([]);
+  const [filterTab, setFilterTab] = useState<"pending" | "open_projects" | "approved">("pending");
   const [openJobs, setOpenJobs] = useState<OpenJob[]>([]);
   const [selected, setSelected] = useState<SubmissionItem | null>(null);
+  const [selectedOpen, setSelectedOpen] = useState<OpenSubItem | null>(null);
   const [feedback, setFeedback] = useState("");
   const [referralJobId, setReferralJobId] = useState("");
   const [referralNote, setReferralNote] = useState("");
@@ -45,7 +61,7 @@ export default function ExpertReviewsPage() {
 
   const load = async () => {
     const supabase = createClient();
-    const [{ data: subs }, { data: jobsData }] = await Promise.all([
+    const [{ data: subs }, { data: jobsData }, { data: opSubs }] = await Promise.all([
       supabase
         .from("submissions")
         .select("*, profiles:user_id(id, full_name, username, email), flows(id, title, badge_name)")
@@ -56,11 +72,17 @@ export default function ExpertReviewsPage() {
         .select("id, recruiter_id, title, company")
         .eq("status", "open")
         .order("created_at"),
+      supabase
+        .from("open_project_submissions")
+        .select("*, profiles:user_id(id, full_name, username, email), open_projects(id, title, credits_reward, level)")
+        .in("status", ["in_review", "submitted"])
+        .order("id", { ascending: false }),
     ]);
 
     const subList = (subs as unknown as SubmissionItem[]) || [];
     const jobList = (jobsData as OpenJob[]) || [];
     setSubmissions(subList);
+    setOpenSubs((opSubs as unknown as OpenSubItem[]) || []);
     setOpenJobs(jobList);
     if (!referralJobId && jobList[0]) {
       setReferralJobId(jobList[0].id);
@@ -238,6 +260,51 @@ export default function ExpertReviewsPage() {
     await load();
   };
 
+  const handleOpenProjectDecision = async (decision: "approved" | "rejected") => {
+    if (!selectedOpen) return;
+    setSaving(true);
+    setActionMsg(null);
+    const supabase = createClient();
+    const reward = selectedOpen.open_projects?.credits_reward || 60;
+
+    await supabase
+      .from("open_project_submissions")
+      .update({
+        status: decision,
+        credits_awarded: decision === "approved" ? reward : 0,
+      })
+      .eq("id", selectedOpen.id);
+
+    if (decision === "approved") {
+      await awardCreditsAndStreak(
+        supabase,
+        selectedOpen.user_id,
+        reward,
+        `Verified Open Project: ${selectedOpen.open_projects?.title || "Challenge"}`,
+        "open_project"
+      );
+    }
+
+    await supabase.from("notifications").insert({
+      user_id: selectedOpen.user_id,
+      title:
+        decision === "approved"
+          ? `Open Project Verified: +${reward} Credits`
+          : `Open Project Needs Revision: ${selectedOpen.open_projects?.title || ""}`,
+      body:
+        feedback.trim() ||
+        (decision === "approved"
+          ? "Your open project submission was verified by an Expert Validator!"
+          : "Please review feedback and resubmit your open project."),
+      target_url: "/candidate/open-projects",
+    });
+
+    setSaving(false);
+    setSelectedOpen(null);
+    setFeedback("");
+    await load();
+  };
+
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading review queue...</p>;
 
   const visibleSubmissions =
@@ -267,7 +334,18 @@ export default function ExpertReviewsPage() {
                 : "text-[var(--text-muted)]"
             }`}
           >
-            Pending Review
+            Pending Review ({submissions.filter((s) => s.status === "in_review" || s.status === "changes_requested").length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterTab("open_projects")}
+            className={`rounded-[4px] px-3 py-1 text-[12px] font-medium ${
+              filterTab === "open_projects"
+                ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            Open Projects ({openSubs.length})
           </button>
           <button
             type="button"
@@ -283,7 +361,57 @@ export default function ExpertReviewsPage() {
         </div>
       </div>
 
-      {visibleSubmissions.length === 0 ? (
+      {filterTab === "open_projects" ? (
+        openSubs.length === 0 ? (
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-[13px] text-[var(--text-muted)]">
+            No open project submissions waiting for verification right now.
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface)]">
+            <table className="w-full border-collapse text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-[var(--border)] text-[12px] font-medium text-[var(--text-muted)]">
+                  <th className="px-4 py-3">Candidate</th>
+                  <th className="px-4 py-3">Open Project</th>
+                  <th className="px-4 py-3">Reward</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {openSubs.map((op) => (
+                  <tr
+                    key={op.id}
+                    onClick={() => {
+                      setSelectedOpen(op);
+                      setFeedback("");
+                      setActionMsg(null);
+                    }}
+                    className="cursor-pointer transition hover:bg-[var(--surface-hover)]"
+                  >
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-[var(--text)]">
+                        {op.profiles?.full_name || op.profiles?.username}
+                      </p>
+                      <p className="font-mono text-[11px] text-[var(--text-faint)]">
+                        @{op.profiles?.username}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-[var(--text-secondary)]">
+                      {op.open_projects?.title}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[12px] text-[#27A644]">
+                      +{op.open_projects?.credits_reward || 60} cr
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-[12px] text-[var(--accent)]">
+                      Verify →
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : visibleSubmissions.length === 0 ? (
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-[13px] text-[var(--text-muted)]">
           No submissions in this view right now.
         </div>
@@ -500,6 +628,91 @@ export default function ExpertReviewsPage() {
                   {actionMsg}
                 </p>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Open Project Verification Drawer */}
+      {selectedOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[1px]">
+          <div className="flex h-full w-full max-w-[540px] flex-col justify-between overflow-y-auto border-l border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 shadow-2xl">
+            <div className="space-y-5">
+              <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
+                <div>
+                  <span className="rounded-[5px] bg-[#27A644]/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#27A644]">
+                    +{selectedOpen.open_projects?.credits_reward || 60} Credits on Approval
+                  </span>
+                  <h2 className="mt-2 text-[18px] font-semibold">
+                    {selectedOpen.profiles?.full_name || selectedOpen.profiles?.username}
+                  </h2>
+                  <p className="text-[12px] text-[var(--text-muted)]">
+                    Open Project: <strong>{selectedOpen.open_projects?.title}</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOpen(null)}
+                  className="rounded-[6px] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-faint)]">
+                  Submission URL
+                </p>
+                <a
+                  href={selectedOpen.submission_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--accent)] hover:underline"
+                >
+                  {selectedOpen.submission_url} <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-faint)]">
+                  Architecture &amp; Build Notes
+                </p>
+                <p className="mt-1 whitespace-pre-wrap rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[13px]">
+                  {selectedOpen.explanation || "No written explanation provided."}
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-muted)]">
+                  Validator Feedback (sent in notification)
+                </label>
+                <textarea
+                  rows={3}
+                  value={feedback}
+                  onChange={(e) => setFeedback(e.target.value)}
+                  placeholder="Share constructive feedback..."
+                  className="w-full rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[13px] outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleOpenProjectDecision("approved")}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[#27A644] px-4 text-[13px] font-medium text-white disabled:opacity-50"
+                >
+                  <Check className="h-4 w-4" /> Approve &amp; Award Credits
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleOpenProjectDecision("rejected")}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[#EB5757]/40 px-4 text-[13px] font-medium text-[#EB5757] hover:bg-[#EB5757]/10 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-4 w-4" /> Request Revision
+                </button>
+              </div>
             </div>
           </div>
         </div>

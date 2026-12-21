@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { CheckCircle2, ExternalLink, Layers, X } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, Layers, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { awardCreditsAndStreak } from "@/lib/credits";
 import { OpenProject } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { OpenProjectCard } from "@/components/open-project-card";
@@ -19,7 +17,6 @@ interface OpenSub {
 }
 
 export default function OpenProjectsPage() {
-  const router = useRouter();
   const [projects, setProjects] = useState<OpenProject[]>([]);
   const [submissions, setSubmissions] = useState<OpenSub[]>([]);
   const [levelFilter, setLevelFilter] = useState<string>("all");
@@ -31,6 +28,7 @@ export default function OpenProjectsPage() {
   const [tags, setTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
@@ -78,8 +76,6 @@ export default function OpenProjectsPage() {
     } = await supabase.auth.getUser();
     if (!user) return;
 
-    const alreadySubmitted = submissions.some((s) => s.project_id === selectedProject.id);
-
     const { error } = await supabase.from("open_project_submissions").upsert(
       {
         user_id: user.id,
@@ -87,8 +83,8 @@ export default function OpenProjectsPage() {
         submission_url: subUrl.trim(),
         explanation: explanation.trim(),
         tags,
-        status: "submitted",
-        credits_awarded: selectedProject.credits_reward,
+        status: "in_review",
+        credits_awarded: 0,
       },
       { onConflict: "user_id,project_id" }
     );
@@ -99,17 +95,9 @@ export default function OpenProjectsPage() {
       return;
     }
 
-    if (!alreadySubmitted) {
-      await awardCreditsAndStreak(
-        supabase,
-        user.id,
-        selectedProject.credits_reward,
-        `Completed Open Project: ${selectedProject.title}`,
-        "open_project"
-      );
-      router.refresh();
-    }
-
+    setBannerMsg(
+      `"${selectedProject.title}" submitted! Credits (+${selectedProject.credits_reward}) will be awarded after Expert Validator verification.`
+    );
     setSaving(false);
     setSelectedProject(null);
     await load();
@@ -196,6 +184,14 @@ export default function OpenProjectsPage() {
       </div>
 
       {/* Interest Tags Filter Bar */}
+      {bannerMsg && (
+        <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[#27A644]/35 bg-[#27A644]/10 px-4 py-2.5 text-[12px] text-[#27A644]">
+          <span>{bannerMsg}</span>
+          <button type="button" onClick={() => setBannerMsg(null)} className="opacity-70 hover:opacity-100">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 font-mono text-[11px] text-[var(--text-faint)]">Sort by interest:</span>
         {["All", ...allTags].map((t) => (
@@ -224,9 +220,19 @@ export default function OpenProjectsPage() {
               footer={
                 <div className="flex items-center justify-between gap-2">
                   {sub ? (
-                    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#27A644]">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Submitted (+{sub.credits_awarded} cr)
-                    </span>
+                    sub.status === "approved" ? (
+                      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#27A644]">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Verified (+{sub.credits_awarded} cr)
+                      </span>
+                    ) : sub.status === "rejected" ? (
+                      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#EB5757]">
+                        Needs Revision
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#F59E0B]">
+                        <Clock className="h-3.5 w-3.5" /> Pending Verification
+                      </span>
+                    )
                   ) : (
                     <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-faint)]">
                       <Layers className="h-3 w-3" /> Self-selected

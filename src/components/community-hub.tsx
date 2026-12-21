@@ -13,6 +13,8 @@ import {
   Flame,
   Hash,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Send,
@@ -24,6 +26,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { awardCreditsAndStreak } from "@/lib/credits";
+import { getStarterPostsForCommunities } from "@/lib/community-starter-posts";
 import { Profile, UserRole, roleLabel } from "@/lib/types";
 import { TagPicker } from "./tag-picker";
 import { ExpandableText } from "./expandable-text";
@@ -56,6 +59,7 @@ interface PostRow {
   tags: string[];
   upvotes_count: number;
   created_at: string;
+  isStarter?: boolean;
   communities?: { slug: string; name: string } | null;
   profiles?: PostAuthor | null;
 }
@@ -104,6 +108,9 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
   const [loading, setLoading] = useState(true);
 
   const [selectedSlug, setSelectedSlug] = useState<string>("all");
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [recentSlugs, setRecentSlugs] = useState<string[]>([]);
+  const [joinedSlugs, setJoinedSlugs] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"hot" | "new" | "top">("hot");
   const [feedFilter, setFeedFilter] = useState<"all" | "showcase" | "question" | "top">("all");
@@ -164,9 +171,25 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
       setPostCommunityId(comms[0].id);
     }
 
-    setPosts((postRows as PostRow[]) || []);
+    const dbPosts = (postRows as PostRow[]) || [];
+    const { posts: starterPosts, commentsByPost: starterComments } =
+      getStarterPostsForCommunities(comms);
 
-    const grouped: Record<string, CommentRow[]> = {};
+    // Guarantee at least 5 posts per community
+    const mergedPosts: PostRow[] = [...dbPosts];
+    for (const c of comms) {
+      const existingCount = dbPosts.filter((p) => p.communities?.slug === c.slug).length;
+      if (existingCount < 5) {
+        const needed = 5 - existingCount;
+        const fillers = starterPosts
+          .filter((sp) => sp.communities.slug === c.slug)
+          .slice(0, needed);
+        mergedPosts.push(...fillers);
+      }
+    }
+    setPosts(mergedPosts);
+
+    const grouped: Record<string, CommentRow[]> = { ...starterComments };
     for (const c of (commCommentRows as unknown as CommentRow[]) || []) {
       grouped[c.post_id] = grouped[c.post_id] || [];
       grouped[c.post_id].push(c);
@@ -204,12 +227,65 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
 
   useEffect(() => {
     queueMicrotask(() => {
+      try {
+        const r = JSON.parse(localStorage.getItem("skillsync-recent-communities") || "[]");
+        if (Array.isArray(r)) setRecentSlugs(r);
+        const j = JSON.parse(localStorage.getItem("skillsync-joined-communities") || "[]");
+        if (Array.isArray(j)) setJoinedSlugs(j);
+      } catch {
+        // ignore
+      }
       void load();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const selectCommunity = (slug: string, commId?: string) => {
+    setSelectedSlug(slug);
+    if (commId) setPostCommunityId(commId);
+    setFeedFilter("all");
+    if (slug !== "all") {
+      setRecentSlugs((prev) => {
+        const next = [slug, ...prev.filter((s) => s !== slug)].slice(0, 4);
+        try {
+          localStorage.setItem("skillsync-recent-communities", JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    }
+  };
+
+  const toggleJoinCommunity = (slug: string) => {
+    setJoinedSlugs((prev) => {
+      const next = prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug];
+      try {
+        localStorage.setItem("skillsync-joined-communities", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
   const toggleVote = async (post: PostRow, dir: 1 | -1) => {
+    if (post.isStarter) {
+      const hasUpvoted = myUpvotes.has(post.id);
+      const nextSet = new Set(myUpvotes);
+      let delta = 0;
+      if (dir === 1 && !hasUpvoted) {
+        nextSet.add(post.id);
+        delta = 1;
+      } else if (hasUpvoted) {
+        nextSet.delete(post.id);
+        delta = -1;
+      }
+      setMyUpvotes(nextSet);
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === post.id ? { ...p, upvotes_count: Math.max(0, p.upvotes_count + delta) } : p
+        )
+      );
+      return;
+    }
+
     if (!me) return;
     const supabase = createClient();
     const hasUpvoted = myUpvotes.has(post.id);
@@ -273,6 +349,25 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
 
   const handleAddComment = async (postId: string) => {
     if (!me || !commentDraft.trim()) return;
+    if (postId.startsWith("starter-")) {
+      const newC: CommentRow = {
+        id: `local-${Date.now()}`,
+        post_id: postId,
+        body: commentDraft.trim(),
+        created_at: new Date().toISOString(),
+        profiles: {
+          full_name: me.full_name || me.username,
+          username: me.username,
+          role: me.role,
+        },
+      };
+      setCommentsByPost((prev) => ({
+        ...prev,
+        [postId]: [...(prev[postId] || []), newC],
+      }));
+      setCommentDraft("");
+      return;
+    }
     const supabase = createClient();
     await supabase.from("community_comments").insert({
       post_id: postId,
@@ -327,6 +422,18 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
       {/* Reddit-Style Top Search & Create Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((v) => !v)}
+            title={sidebarOpen ? "Collapse communities sidebar" : "Expand communities sidebar"}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+          >
+            {sidebarOpen ? (
+              <PanelLeftClose className="h-4 w-4" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4" />
+            )}
+          </button>
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#FF4500]/15 font-mono text-[13px] font-bold text-[#FF4500]">
             c/
           </span>
@@ -363,79 +470,156 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
         </div>
       </div>
 
-      {/* Reddit 3-Column Layout */}
-      <div className="grid gap-5 lg:grid-cols-[225px_1fr_300px]">
+      {/* Reddit 3-Column Layout (Collapsible Left Sidebar) */}
+      <div
+        className={`grid gap-5 ${
+          sidebarOpen ? "lg:grid-cols-[235px_1fr_300px]" : "lg:grid-cols-[1fr_300px]"
+        }`}
+      >
         {/* Left Navigation Rail */}
-        <aside className="space-y-4 self-start rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3">
-          <div className="space-y-0.5">
-            <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
-              Feeds
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedSlug("all");
-                setSortBy("hot");
-                setFeedFilter("all");
-              }}
-              className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium ${
-                selectedSlug === "all" && feedFilter === "all"
-                  ? "bg-[var(--surface-hover)] text-[var(--text)]"
-                  : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" /> Home Feed
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedSlug("all");
-                setSortBy("top");
-                setFeedFilter("top");
-              }}
-              className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium ${
-                feedFilter === "top"
-                  ? "bg-[var(--surface-hover)] text-[var(--text)]"
-                  : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-              }`}
-            >
-              <TrendingUp className="h-3.5 w-3.5" /> Popular &amp; Top Builders
-            </button>
-          </div>
+        {sidebarOpen && (
+          <aside className="space-y-4 self-start rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3">
+            <div className="space-y-0.5">
+              <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+                Feeds
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSlug("all");
+                  setSortBy("hot");
+                  setFeedFilter("all");
+                }}
+                className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium ${
+                  selectedSlug === "all" && feedFilter === "all"
+                    ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Home Feed
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSlug("all");
+                  setSortBy("top");
+                  setFeedFilter("top");
+                }}
+                className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium ${
+                  feedFilter === "top"
+                    ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                }`}
+              >
+                <TrendingUp className="h-3.5 w-3.5" /> Popular &amp; Top Builders
+              </button>
+            </div>
 
-          <div className="space-y-0.5 border-t border-[var(--border)] pt-3">
-            <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
-              Communities
-            </p>
-            {filteredCommunities.map((c) => {
-              const count = posts.filter((p) => p.communities?.slug === c.slug).length;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedSlug(c.slug);
-                    setPostCommunityId(c.id);
-                    setFeedFilter("all");
-                  }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium transition ${
-                    selectedSlug === c.slug
-                      ? "bg-[var(--surface-hover)] text-[var(--text)]"
-                      : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-                  }`}
-                >
-                  <span className="flex items-center gap-2 truncate">
-                    <Hash className="h-3.5 w-3.5 shrink-0 text-[#FF4500]" />
-                    <span className="truncate">{c.name}</span>
-                  </span>
-                  {count > 0 && (
-                    <span className="font-mono text-[10px] text-[var(--text-faint)]">{count}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </aside>
+            {/* Recent Visits */}
+            {recentSlugs.length > 0 && (
+              <div className="space-y-0.5 border-t border-[var(--border)] pt-3">
+                <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+                  Recent Visits
+                </p>
+                {recentSlugs.map((slug) => {
+                  const c = communities.find((x) => x.slug === slug);
+                  if (!c) return null;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => selectCommunity(c.slug, c.id)}
+                      className={`flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium transition ${
+                        selectedSlug === c.slug
+                          ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                          : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                      }`}
+                    >
+                      <Hash className="h-3 w-3 shrink-0 text-[#FF4500]" />
+                      <span className="truncate">{c.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Your Communities */}
+            {joinedSlugs.length > 0 && (
+              <div className="space-y-0.5 border-t border-[var(--border)] pt-3">
+                <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+                  Your Communities
+                </p>
+                {joinedSlugs.map((slug) => {
+                  const c = communities.find((x) => x.slug === slug);
+                  if (!c) return null;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => selectCommunity(c.slug, c.id)}
+                      className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-medium transition ${
+                        selectedSlug === c.slug
+                          ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                          : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Hash className="h-3 w-3 shrink-0 text-[#27A644]" />
+                        <span className="truncate">{c.name}</span>
+                      </span>
+                      <span className="font-mono text-[9px] text-[#27A644]">Joined</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="space-y-0.5 border-t border-[var(--border)] pt-3">
+              <p className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+                All Communities
+              </p>
+              {filteredCommunities.map((c) => {
+                const count = posts.filter((p) => p.communities?.slug === c.slug).length;
+                const joined = joinedSlugs.includes(c.slug);
+                return (
+                  <div
+                    key={c.id}
+                    className={`flex items-center justify-between gap-1 rounded-[6px] px-2 py-1 transition ${
+                      selectedSlug === c.slug
+                        ? "bg-[var(--surface-hover)] text-[var(--text)]"
+                        : "text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => selectCommunity(c.slug, c.id)}
+                      className="flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left text-[12px] font-medium"
+                    >
+                      <Hash className="h-3.5 w-3.5 shrink-0 text-[#FF4500]" />
+                      <span className="truncate">{c.name}</span>
+                      {count > 0 && (
+                        <span className="font-mono text-[10px] text-[var(--text-faint)]">
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleJoinCommunity(c.slug)}
+                      className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] ${
+                        joined
+                          ? "bg-[#27A644]/15 text-[#27A644]"
+                          : "border border-[var(--border)] text-[var(--text-faint)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {joined ? "Joined" : "Join"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </aside>
+        )}
 
         {/* Center Reddit Feed */}
         <div className="space-y-3">

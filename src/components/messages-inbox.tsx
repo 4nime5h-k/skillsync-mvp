@@ -94,6 +94,7 @@ export function MessagesInbox() {
   const [pendingMedia, setPendingMedia] = useState<MediaPayload | null>(null);
   const [mediaError, setMediaError] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [sending, setSending] = useState(false);
@@ -103,6 +104,7 @@ export function MessagesInbox() {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const emojiRef = useRef<HTMLDivElement>(null);
+  const attachRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -149,11 +151,14 @@ export function MessagesInbox() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Close emoji popover on outside click
+  // Close emoji & attach popovers on outside click
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       if (emojiRef.current && !emojiRef.current.contains(e.target as Node)) {
         setEmojiOpen(false);
+      }
+      if (attachRef.current && !attachRef.current.contains(e.target as Node)) {
+        setAttachOpen(false);
       }
     };
     document.addEventListener("mousedown", onDown);
@@ -605,27 +610,53 @@ export function MessagesInbox() {
                   )}
                 </div>
 
-                {/* Image Attach */}
-                <button
-                  type="button"
-                  onClick={() => imageInputRef.current?.click()}
-                  title="Attach image"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                >
-                  <ImageIcon className="h-4 w-4" />
-                </button>
+                {/* Attach Files Menu (Image + Document) */}
+                <div className="relative" ref={attachRef}>
+                  <button
+                    type="button"
+                    onClick={() => setAttachOpen((v) => !v)}
+                    title="Attach image or file"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </button>
+                  {attachOpen && (
+                    <div className="absolute bottom-11 left-0 z-30 w-44 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-lg">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAttachOpen(false);
+                          imageInputRef.current?.click();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-[12px] hover:bg-[var(--surface-hover)]"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5 text-[#38BDF8]" />
+                        <span>Attach Image</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAttachOpen(false);
+                          fileInputRef.current?.click();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-[12px] hover:bg-[var(--surface-hover)]"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        <span>Attach Document</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-                {/* File Attach */}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  title="Attach file"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                >
-                  <Paperclip className="h-4 w-4" />
-                </button>
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={`Message ${selectedContact.full_name || selectedContact.username}...`}
+                  className="h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none focus:border-[var(--accent)]"
+                />
 
-                {/* Audio Voice Note */}
+                {/* Audio Voice Note (on right side near Send) */}
                 <button
                   type="button"
                   onClick={recording ? stopRecording : startRecording}
@@ -646,13 +677,6 @@ export function MessagesInbox() {
                   )}
                 </button>
 
-                <input
-                  type="text"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder={`Message ${selectedContact.full_name || selectedContact.username}...`}
-                  className="h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none focus:border-[var(--accent)]"
-                />
                 <button
                   type="submit"
                   disabled={sending || (!draft.trim() && !pendingMedia)}

@@ -47,6 +47,8 @@ interface RecruiterStats {
   hiredCount: number;
   sponsoredCount: number;
   jobs: JobCardData[];
+  sponsoredFlows: Flow[];
+  sponsoredChallenges: OpenProject[];
 }
 
 export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" | "recruiter"> }) {
@@ -69,6 +71,11 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [domainTags, setDomainTags] = useState<string[]>([]);
+  const [industry, setIndustry] = useState("Software & Cloud");
+  const [companySize, setCompanySize] = useState("50–200 employees");
+  const [foundedYear, setFoundedYear] = useState("2022");
+  const [hiringFocus, setHiringFocus] = useState("Badge-verified product & platform engineers");
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const load = async () => {
     const supabase = createClient();
@@ -91,6 +98,11 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
       setLinkedinUrl(p.linkedin_url || "");
       setWebsiteUrl(p.website_url || "");
       setDomainTags(p.domain_tags || []);
+      const extra = (p.settings_json || {}) as Record<string, unknown>;
+      if (typeof extra.industry === "string") setIndustry(extra.industry);
+      if (typeof extra.company_size === "string") setCompanySize(extra.company_size);
+      if (typeof extra.founded_year === "string") setFoundedYear(extra.founded_year);
+      if (typeof extra.hiring_focus === "string") setHiringFocus(extra.hiring_focus);
     }
 
     if (role === "expert") {
@@ -141,15 +153,19 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
         openProjects: (myProjects as OpenProject[]) || [],
       });
     } else {
-      const [{ data: myJobs }, { count: flowsCount }, { count: challengesCount }] = await Promise.all([
+      const [{ data: myJobs }, { data: recFlows }, { data: recChallenges }] = await Promise.all([
         supabase.from("jobs").select("*").eq("recruiter_id", user.id).order("created_at", { ascending: false }),
-        supabase.from("flows").select("id", { count: "exact", head: true }).eq("author_id", user.id),
+        supabase.from("flows").select("*").eq("is_recruiter_designed", true).order("created_at", { ascending: false }).limit(6),
         supabase
           .from("open_projects")
-          .select("id", { count: "exact", head: true })
-          .eq("author_id", user.id),
+          .select("*")
+          .eq("is_recruiter_designed", true)
+          .order("title")
+          .limit(6),
       ]);
       const jobsList = (myJobs as JobCardData[]) || [];
+      const flowList = (recFlows as Flow[]) || [];
+      const challengeList = (recChallenges as OpenProject[]) || [];
       const jobIds = jobsList.map((j) => j.id);
       let totalApplicants = 0;
       let hiredCount = 0;
@@ -166,8 +182,10 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
         openJobs: jobsList.filter((j) => j.status === "open").length,
         totalApplicants,
         hiredCount,
-        sponsoredCount: (flowsCount || 0) + (challengesCount || 0),
+        sponsoredCount: flowList.length + challengeList.length,
         jobs: jobsList.slice(0, 6),
+        sponsoredFlows: flowList,
+        sponsoredChallenges: challengeList,
       });
     }
 
@@ -201,6 +219,13 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
         linkedin_url: linkedinUrl.trim(),
         website_url: websiteUrl.trim(),
         domain_tags: domainTags,
+        settings_json: {
+          ...(profile.settings_json || {}),
+          industry: industry.trim(),
+          company_size: companySize.trim(),
+          founded_year: foundedYear.trim(),
+          hiring_focus: hiringFocus.trim(),
+        },
       })
       .eq("id", profile.id);
 
@@ -262,10 +287,22 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
               {initials}
             </div>
 
-            <div className="flex items-center gap-2 pt-2">
+            <div className="flex flex-wrap items-center gap-2 pt-2">
               <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${accentPill}`}>
-                {isExpert ? "Expert Validator" : "Recruiter & Company"}
+                {isExpert ? "Expert Validator" : "Verified Partner"}
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(window.location.href);
+                  setCopiedLink(true);
+                  setTimeout(() => setCopiedLink(false), 1600);
+                }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[12px] font-medium hover:border-[var(--border-strong)]"
+              >
+                {copiedLink ? <Check className="h-3.5 w-3.5 text-[#27A644]" /> : <Link2 className="h-3.5 w-3.5" />}
+                {copiedLink ? "Copied" : "Share"}
+              </button>
               <button
                 type="button"
                 onClick={() => setEditOpen(true)}
@@ -410,7 +447,7 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
         </section>
       )}
 
-      {/* About & Domain Tags */}
+      {/* About & LinkedIn-Style Overview */}
       <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
         <h2 className="text-[15px] font-semibold">
           {isExpert ? "About & Validation Focus" : "About the Company & Hiring Team"}
@@ -418,6 +455,36 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
         <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-[var(--text-secondary)]">
           {profile.bio || "Add a short summary about your domain expertise or hiring focus."}
         </p>
+
+        <div className="mt-4 grid gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+              Industry
+            </p>
+            <p className="mt-0.5 text-[13px] font-medium">{industry}</p>
+          </div>
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+              {isExpert ? "Experience" : "Company Size"}
+            </p>
+            <p className="mt-0.5 text-[13px] font-medium">{companySize}</p>
+          </div>
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+              {isExpert ? "Active Since" : "Founded"}
+            </p>
+            <p className="mt-0.5 font-mono text-[13px] font-medium">{foundedYear}</p>
+          </div>
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-faint)]">
+              {isExpert ? "Review Focus" : "Hiring Focus"}
+            </p>
+            <p className="mt-0.5 truncate text-[13px] font-medium" title={hiringFocus}>
+              {hiringFocus}
+            </p>
+          </div>
+        </div>
+
         {(profile.domain_tags || []).length > 0 && (
           <div className="mt-4 flex flex-wrap gap-1.5">
             {profile.domain_tags.map((t) => (
@@ -478,6 +545,51 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
         <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-[15px] font-semibold">
+              Sponsored Flows &amp; Open Challenges (
+              {recruiterStats.sponsoredFlows.length + recruiterStats.sponsoredChallenges.length})
+            </h2>
+            <Link href="/recruiter/flows" className="text-[12px] font-medium text-[#F59E0B] hover:underline">
+              Manage Sponsored →
+            </Link>
+          </div>
+          {recruiterStats.sponsoredFlows.length === 0 &&
+          recruiterStats.sponsoredChallenges.length === 0 ? (
+            <p className="text-[12px] text-[var(--text-muted)]">
+              No sponsored flows or hiring challenges published yet.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {recruiterStats.sponsoredFlows.map((f) => (
+                <div
+                  key={f.id}
+                  className="flex items-center justify-between rounded-[8px] border border-[#F59E0B]/30 bg-[var(--bg)] px-3 py-2.5 text-[12px]"
+                >
+                  <span className="truncate font-medium">{f.title}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[#F59E0B]">
+                    Flow · {f.status}
+                  </span>
+                </div>
+              ))}
+              {recruiterStats.sponsoredChallenges.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between rounded-[8px] border border-[#F59E0B]/30 bg-[var(--bg)] px-3 py-2.5 text-[12px]"
+                >
+                  <span className="truncate font-medium">{c.title}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[#F59E0B]">
+                    Challenge · {c.credits_reward} cr
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {!isExpert && recruiterStats && (
+        <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold">
               Active Company Roles ({recruiterStats.jobs.length})
             </h2>
             <Link href="/recruiter/jobs" className="text-[12px] font-medium text-[#F59E0B] hover:underline">
@@ -509,6 +621,51 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
                     }`}
                   >
                     {j.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {!isExpert && recruiterStats && (
+        <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold">
+              Sponsored Flows &amp; Open Challenges (
+              {recruiterStats.sponsoredFlows.length + recruiterStats.sponsoredChallenges.length})
+            </h2>
+            <Link href="/recruiter/flows" className="text-[12px] font-medium text-[#F59E0B] hover:underline">
+              Manage Sponsored →
+            </Link>
+          </div>
+          {recruiterStats.sponsoredFlows.length === 0 &&
+          recruiterStats.sponsoredChallenges.length === 0 ? (
+            <p className="text-[12px] text-[var(--text-muted)]">
+              No sponsored flows or hiring challenges published yet.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {recruiterStats.sponsoredFlows.map((f) => (
+                <div
+                  key={f.id}
+                  className="flex items-center justify-between rounded-[8px] border border-[#F59E0B]/30 bg-[var(--bg)] px-3 py-2.5 text-[12px]"
+                >
+                  <span className="truncate font-medium">{f.title}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[#F59E0B]">
+                    Flow · {f.status}
+                  </span>
+                </div>
+              ))}
+              {recruiterStats.sponsoredChallenges.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between rounded-[8px] border border-[#F59E0B]/30 bg-[var(--bg)] px-3 py-2.5 text-[12px]"
+                >
+                  <span className="truncate font-medium">{c.title}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[#F59E0B]">
+                    Challenge · {c.credits_reward} cr
                   </span>
                 </div>
               ))}
@@ -611,6 +768,51 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
                   onChange={(e) => setBio(e.target.value)}
                   className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-2.5 text-[13px] outline-none"
                 />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">Industry</label>
+                  <input
+                    type="text"
+                    value={industry}
+                    onChange={(e) => setIndustry(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">
+                    {isExpert ? "Experience" : "Company Size"}
+                  </label>
+                  <input
+                    type="text"
+                    value={companySize}
+                    onChange={(e) => setCompanySize(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">
+                    {isExpert ? "Active Since" : "Founded Year"}
+                  </label>
+                  <input
+                    type="text"
+                    value={foundedYear}
+                    onChange={(e) => setFoundedYear(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-medium">
+                    {isExpert ? "Review Focus" : "Hiring Focus"}
+                  </label>
+                  <input
+                    type="text"
+                    value={hiringFocus}
+                    onChange={(e) => setHiringFocus(e.target.value)}
+                    className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[13px] outline-none"
+                  />
+                </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">

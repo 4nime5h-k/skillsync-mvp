@@ -2165,3 +2165,101 @@ insert into public.communities (id, slug, name, description, track) values
   ('80000000-0000-0000-0000-000000000009', 'qa-testing', 'c/qa-testing', 'Playwright E2E, Vitest, testing strategy, and clean code reviews.', 'QA & Testing'),
   ('80000000-0000-0000-0000-000000000010', 'hiring-showcase', 'c/hiring-showcase', 'Top verified builds, recruiter spotlights, and expert endorsements.', 'Full Stack Development')
 on conflict (id) do nothing;
+
+-- ============================================================================
+-- 8. RECRUITER SPONSORED FLOWS & OPEN CHALLENGES (GOLD HIGHLIGHTED)
+-- ============================================================================
+insert into public.flows (id, slug, title, description, badge_name, track, sub_skill, level_tier, submission_link_type, required_tags, pass_threshold, status, is_recruiter_designed, project_title, project_brief, project_requirements, expected_deliverables) values
+  (
+    '20000000-0000-0000-0000-000000000901',
+    'northstar-nextjs-auth-readiness',
+    'Northstar Next.js & Auth Readiness',
+    'Sponsored by Northstar Labs. Master App Router server components, Supabase RLS, and protected API routes.',
+    'Northstar Full-Stack Ready',
+    'Full Stack Development',
+    'Next.js & Auth',
+    2,
+    'github',
+    array['Next.js', 'TypeScript', 'Supabase', 'Auth'],
+    80,
+    'published',
+    true,
+    'Multi-Role Protected Workspace',
+    'Build a Next.js App Router dashboard with Supabase Auth, protected middleware, and role-based RLS.',
+    array['Middleware route protection', 'Strict Supabase RLS policies', 'Clean TypeScript types'],
+    array['GitHub Repository URL', 'Architecture notes']
+  ),
+  (
+    '20000000-0000-0000-0000-000000000902',
+    'linearity-design-systems-sprint',
+    'Linearity Design Systems Sprint',
+    'Sponsored by Linearity Studio. Build accessible WCAG AA token libraries and auto-layout component kits.',
+    'Linearity Design Verified',
+    'UX Design',
+    'Design Systems',
+    2,
+    'figma',
+    array['Figma', 'Design System', 'Auto-Layout', 'WCAG AA'],
+    80,
+    'published',
+    true,
+    'Multi-Theme Token & Component Kit',
+    'Create a dual-theme Figma component kit with semantic tokens, variants, and keyboard focus states.',
+    array['Light & Dark semantic variables', 'Responsive Auto-Layout cards', 'WCAG AA contrast check'],
+    array['Public Figma URL', 'Token documentation summary']
+  )
+on conflict (id) do nothing;
+
+insert into public.flow_steps (flow_id, step_order, level, title, resource_label, resource_url, description) values
+  ('20000000-0000-0000-0000-000000000901', 1, 'beginner', 'Next.js App Router & Server Actions', 'Next.js Docs', 'https://nextjs.org/docs/app', 'Understand server vs client components and route protection.'),
+  ('20000000-0000-0000-0000-000000000901', 2, 'intermediate', 'Supabase Auth & Row-Level Security', 'Supabase Docs', 'https://supabase.com/docs/guides/auth', 'Enforce per-user and per-role access in Postgres.'),
+  ('20000000-0000-0000-0000-000000000902', 1, 'beginner', 'Figma Variables & Semantic Tokens', 'Figma Learn', 'https://help.figma.com', 'Structure surface, border, and accent tokens cleanly.'),
+  ('20000000-0000-0000-0000-000000000902', 2, 'intermediate', 'WCAG AA Contrast & Component Variants', 'WebAIM', 'https://webaim.org/resources/contrastchecker/', 'Verify accessible contrast across interactive states.')
+on conflict do nothing;
+
+insert into public.flow_mcqs (flow_id, question, options_json, correct_answer) values
+  ('20000000-0000-0000-0000-000000000901', 'Where should sensitive role checks be enforced before mutating database rows?', '["Only in React state", "In Supabase RLS policies and server handlers", "In localStorage", "In CSS classes"]'::jsonb, 'In Supabase RLS policies and server handlers'),
+  ('20000000-0000-0000-0000-000000000902', 'Why use semantic tokens like --bg-surface instead of raw hex codes?', '["To enable instant light/dark theming and consistent contrast", "To make CSS files larger", "To disable dark mode", "To skip responsive testing"]'::jsonb, 'To enable instant light/dark theming and consistent contrast')
+on conflict do nothing;
+
+insert into public.open_projects (title, slug, track, level, description, build_guide, tags, credits_reward, resource_url, is_recruiter_designed, is_expert_designed) values
+  (
+    'Stripe-Style Webhook Idempotency Processor',
+    'recruiter-webhook-processor',
+    'Backend Development',
+    'advanced',
+    'Recruiter Hiring Challenge: Build an idempotent webhook ingestion endpoint that verifies signatures, deduplicates events in PostgreSQL, and retries failed jobs.',
+    array['1. Verify HMAC webhook signatures on incoming POST requests.', '2. Deduplicate event IDs using a unique Postgres constraint.', '3. Process jobs asynchronously with exponential backoff.', '4. Submit GitHub repo + README architecture notes.'],
+    array['Node.js', 'PostgreSQL', 'REST API', 'System Design'],
+    140,
+    'https://roadmap.sh/backend',
+    true,
+    false
+  ),
+  (
+    'Accessible Command Palette (Cmd+K) Component',
+    'recruiter-command-palette',
+    'Frontend Development',
+    'basic',
+    'Recruiter Hiring Challenge: Build a keyboard-first Cmd+K search palette with fuzzy filtering, arrow navigation, and zero layout shift.',
+    array['1. Support Cmd+K / Ctrl+K shortcut and Escape to close.', '2. Implement ArrowUp/ArrowDown + Enter keyboard navigation.', '3. Ensure ARIA combobox roles and focus trapping.', '4. Deploy live demo on Vercel and submit URL + GitHub.'],
+    array['React', 'TypeScript', 'Tailwind CSS', 'Accessibility'],
+    95,
+    'https://roadmap.sh/frontend',
+    true,
+    false
+  ),
+  (
+    'OWASP API Security Audit & Hardening Lab',
+    'expert-owasp-api-audit',
+    'Cybersecurity',
+    'advanced',
+    'Expert Challenge: Audit a sample Express/Next.js API for IDOR, broken JWT validation, and missing rate limits, then ship patched middleware.',
+    array['1. Identify IDOR and missing ownership checks across endpoints.', '2. Enforce strict JWT expiration and audience validation.', '3. Add sliding-window rate limiting and security headers.', '4. Document findings and fixes in a clear security report.'],
+    array['OWASP Top 10', 'AppSec', 'Auth', 'Node.js'],
+    130,
+    'https://owasp.org/www-project-top-ten/',
+    false,
+    true
+  )
+on conflict (slug) do nothing;
