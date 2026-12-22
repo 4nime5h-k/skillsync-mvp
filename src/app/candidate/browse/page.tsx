@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Coins, Eye, Lock, Search, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Coins, Eye, Lock, Sparkles } from "lucide-react";
+import { SearchInput } from "@/components/search-input";
 import { createClient } from "@/lib/supabase/client";
 import { Flow } from "@/lib/types";
 import { sortFlowsByPriorityAndDomain } from "@/lib/ratings";
@@ -179,16 +180,12 @@ export default function BrowseFlowsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search paths or skills..."
-              className="h-8 w-52 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search paths or skills..."
+            inputClassName="h-8 w-52"
+          />
           <div className="flex items-center gap-1">
             {[
               [0, "All Tiers"],

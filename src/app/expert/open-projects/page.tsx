@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Edit3, Plus, Search, Trash2, X } from "lucide-react";
+import { Edit3, Plus, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { OpenProject, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { OpenProjectCard } from "@/components/open-project-card";
+import { SearchInput } from "@/components/search-input";
 import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 
 export default function ExpertOpenProjectsPage() {
@@ -123,16 +124,12 @@ export default function ExpertOpenProjectsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search challenges..."
-              className="h-8 w-44 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search challenges..."
+            inputClassName="h-8 w-44"
+          />
           <select
             value={levelFilter}
             onChange={(e) => setLevelFilter(e.target.value)}

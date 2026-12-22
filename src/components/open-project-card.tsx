@@ -27,7 +27,7 @@ export function OpenProjectCard({ project, footer }: OpenProjectCardProps) {
 
   return (
     <div
-      className={`flex flex-col justify-between overflow-hidden rounded-[12px] border bg-[var(--surface)] transition hover:border-[var(--border-strong)] ${borderCls}`}
+      className={`group flex flex-col justify-between overflow-hidden rounded-[12px] border bg-[var(--surface)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.16)] ${borderCls}`}
     >
       <div>
         {/* Vector Header Strip — Credits on left, Level on right-hand side */}
@@ -87,9 +87,16 @@ export function OpenProjectCard({ project, footer }: OpenProjectCardProps) {
           <ExpandableText text={project.description} lines={2} className="mt-1.5" />
 
           {/* Meta + 1-line Collapsible Tags */}
-          <div className="mt-3 flex items-center gap-2 font-mono text-[11px] text-[var(--text-faint)]">
-            <Layers className="h-3 w-3" />
-            <span className="truncate">{project.track}</span>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--text-faint)]">
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <Layers className="h-3 w-3 shrink-0" />
+              <span className="truncate">{project.track}</span>
+            </span>
+            {project.build_guide && project.build_guide.length > 0 && (
+              <span className="rounded bg-[var(--bg)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+                {project.build_guide.length} build steps
+              </span>
+            )}
           </div>
 
           <div className="mt-3">

@@ -48,7 +48,7 @@ export function RichQuizCard({
 
   return (
     <div className="space-y-2">
-      <div className={`relative rounded-[10px] border p-4 transition-colors ${cardBorder}`}>
+      <div className={`relative rounded-[10px] border p-4 transition-all duration-150 ${cardBorder}`}>
         {/* Overlaid Tick / Cross Badge after Final Submit */}
         {submitted && (
           <div

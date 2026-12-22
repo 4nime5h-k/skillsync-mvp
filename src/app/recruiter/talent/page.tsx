@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { UserAvatar } from "@/components/user-avatar";
+import { SearchInput } from "@/components/search-input";
 import {
   Check,
   Coins,
@@ -180,16 +181,12 @@ export default function RecruiterTalentSearchPage() {
       {/* Filters */}
       <div className="space-y-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
         <div className="grid gap-3 md:grid-cols-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search name, headline, @username..."
-              className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 text-[13px] outline-none"
-            />
-          </div>
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search name, headline, @username..."
+            inputClassName="h-9 w-full bg-[var(--bg)] text-[13px]"
+          />
 
           <select
             value={badgeFilter}

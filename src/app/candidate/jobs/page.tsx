@@ -6,6 +6,7 @@ import { CheckCircle2, ExternalLink, FileText, Lock, Search, X } from "lucide-re
 import { createClient } from "@/lib/supabase/client";
 import { evaluateTagMatch } from "@/lib/matching";
 import { JobCard } from "@/components/job-card";
+import { SearchInput } from "@/components/search-input";
 import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 import { TagPicker } from "@/components/tag-picker";
 
@@ -218,16 +219,12 @@ export default function CandidateJobsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search roles, company, tags..."
-              className="h-8 w-52 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
-            />
-          </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search roles, company, tags..."
+          inputClassName="h-8 w-52"
+        />
 
           <select
             value={typeFilter}

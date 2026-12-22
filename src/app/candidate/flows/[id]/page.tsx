@@ -26,6 +26,7 @@ import {
   RichQuestion,
 } from "@/lib/flow-question-bank";
 import { RichQuizCard } from "@/components/rich-quiz-card";
+import { ModuleCard } from "@/components/module-card";
 import { getDetailedProjectBrief } from "@/lib/project-briefs";
 
 interface ExtraResource {
@@ -604,60 +605,16 @@ export default function FlowWorkspacePage() {
 
             {/* Right: Active Module Resources + Module MCQ Quiz */}
             {activeStep && (
-              <div className="space-y-5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                      Module {activeStep.step_order} · {activeStep.level}
-                    </span>
-                    {completedIds.has(activeStep.id) && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#27A644]">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Module Completed (+10 Credits)
-                      </span>
-                    )}
-                  </div>
-                  <h2 className="mt-2.5 text-[18px] font-semibold">{activeStep.title}</h2>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
-                    {activeStep.description}
-                  </p>
-                </div>
-
-                {/* Curated Free Learning Sources (YouTube, Docs, GitHub, Community) */}
-                <div className="space-y-2.5 border-t border-[var(--border)] pt-4">
-                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
-                    Where to Learn Free (YouTube · Docs · GitHub · Community)
-                  </p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <a
-                      href={activeStep.resource_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2.5 text-[12px] font-medium hover:border-[var(--accent)]"
-                    >
-                      <span className="flex items-center gap-2 truncate">
-                        <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-                        <span className="truncate">Primary: {activeStep.resource_label}</span>
-                      </span>
-                      <ExternalLink className="h-3 w-3 shrink-0" />
-                    </a>
-
-                    {(activeStep.extra_resources || []).map((res, rIdx) => (
-                      <a
-                        key={rIdx}
-                        href={res.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-[12px] hover:border-[var(--border-strong)]"
-                      >
-                        <span className="flex items-center gap-2 truncate">
-                          {resourceIcon(res.kind)}
-                          <span className="truncate">{res.label}</span>
-                        </span>
-                        <ExternalLink className="h-3 w-3 shrink-0 text-[var(--text-faint)]" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
+              <ModuleCard
+                stepOrder={activeStep.step_order}
+                level={activeStep.level}
+                title={activeStep.title}
+                description={activeStep.description}
+                completed={completedIds.has(activeStep.id)}
+                primaryResource={{ label: activeStep.resource_label, url: activeStep.resource_url }}
+                extraResources={activeStep.extra_resources || []}
+                renderResourceIcon={resourceIcon}
+              >
 
                 {/* Module MCQ Test (50-question non-repeating mixed-difficulty pool + reasoning + green/red review) */}
                 {activeStepQuestions.length > 0 ? (
@@ -762,7 +719,7 @@ export default function FlowWorkspacePage() {
                     </button>
                   </div>
                 )}
-              </div>
+              </ModuleCard>
             )}
           </div>
 

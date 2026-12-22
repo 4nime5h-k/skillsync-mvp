@@ -101,7 +101,9 @@ export function RoadmapFlowchart({ nodes }: { nodes: RoadmapNode[] }) {
                   href={`/candidate/flows/${node.flowId}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`group relative flex w-full flex-col justify-between gap-3 rounded-[12px] border p-4 shadow-sm transition hover:shadow-md sm:flex-row sm:items-center ${style.border}`}
+                  className={`group relative flex w-full flex-col justify-between gap-3 rounded-[12px] border p-4 shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center ${style.border} ${
+                    node.status === "next_up" ? "ring-1 ring-[#5E6AD2]/35" : ""
+                  }`}
                 >
                   {/* Top Input Port */}
                   {idx > 0 && (

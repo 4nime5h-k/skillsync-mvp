@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Edit3, Plus, Search, Trash2, X } from "lucide-react";
+import { Edit3, Eye, Plus, Trash2, X } from "lucide-react";
+import { SearchInput } from "@/components/search-input";
+import { FlowViewInsideModal } from "@/components/flow-view-inside-modal";
 import { createClient } from "@/lib/supabase/client";
 import { Flow, SkillLevel, SubmissionLinkType, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
@@ -52,6 +54,7 @@ export default function ExpertFlowsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState("All");
   const [tierFilter, setTierFilter] = useState(0);
+  const [previewFlow, setPreviewFlow] = useState<Flow | null>(null);
 
   const load = async () => {
     const supabase = createClient();
@@ -271,16 +274,12 @@ export default function ExpertFlowsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search flows or tags..."
-              className="h-8 w-48 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search flows or tags..."
+            inputClassName="h-8 w-48"
+          />
           <select
             value={tierFilter}
             onChange={(e) => setTierFilter(Number(e.target.value))}
@@ -339,6 +338,14 @@ export default function ExpertFlowsPage() {
                         className="h-8 flex-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
                       >
                         {flow.status === "published" ? "Draft" : "Publish"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewFlow(flow)}
+                        title="Preview syllabus"
+                        className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                      >
+                        <Eye className="h-3 w-3" />
                       </button>
                       <button
                         type="button"
@@ -697,6 +704,10 @@ export default function ExpertFlowsPage() {
           </div>
         </div>
       )}
+      <FlowViewInsideModal
+        flow={previewFlow}
+        onClose={() => setPreviewFlow(null)}
+      />
     </div>
   );
 }

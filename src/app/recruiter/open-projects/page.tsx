@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Edit3, Plus, Search, Trash2, X } from "lucide-react";
+import { Edit3, Plus, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { OpenProject, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { OpenProjectCard } from "@/components/open-project-card";
+import { SearchInput } from "@/components/search-input";
 import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 
 export default function RecruiterOpenProjectsPage() {
   const [projects, setProjects] = useState<OpenProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [levelFilter, setLevelFilter] = useState("all");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export default function RecruiterOpenProjectsPage() {
 
   const allTags = Array.from(new Set(projects.flatMap((p) => p.tags || []))).sort();
   const visibleProjects = projects.filter((p) => {
+    if (levelFilter !== "all" && p.level !== levelFilter) return false;
     if (selectedTag && !(p.tags || []).includes(selectedTag)) return false;
     const q = searchQuery.trim().toLowerCase();
     if (
@@ -125,16 +128,21 @@ export default function RecruiterOpenProjectsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search challenges or tags..."
-              className="h-8 w-48 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search challenges or tags..."
+            inputClassName="h-8 w-48"
+          />
+          <select
+            value={levelFilter}
+            onChange={(e) => setLevelFilter(e.target.value)}
+            className="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] outline-none"
+          >
+            <option value="all">All Levels</option>
+            <option value="basic">Basic</option>
+            <option value="advanced">Advanced</option>
+          </select>
           <Link
             href="/recruiter/open-projects/new"
             target="_blank"

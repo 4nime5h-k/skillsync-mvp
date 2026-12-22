@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { OpenProject } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { OpenProjectCard } from "@/components/open-project-card";
+import { SearchInput } from "@/components/search-input";
 import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 
 interface OpenSub {
@@ -21,6 +22,7 @@ export default function OpenProjectsPage() {
   const [projects, setProjects] = useState<OpenProject[]>([]);
   const [submissions, setSubmissions] = useState<OpenSub[]>([]);
   const [levelFilter, setLevelFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [originFilter, setOriginFilter] = useState<"all" | "recruiter" | "expert">("all");
   const [selectedTag, setSelectedTag] = useState<string>("All");
   const [selectedProject, setSelectedProject] = useState<OpenProject | null>(null);
@@ -175,7 +177,13 @@ export default function OpenProjectsPage() {
         (originFilter === "recruiter" && Boolean(p.is_recruiter_designed)) ||
         (originFilter === "expert" && Boolean(p.is_expert_designed));
       const tagOk = selectedTag === "All" || (p.tags || []).includes(selectedTag);
-      return levelOk && originOk && tagOk;
+      const q = searchQuery.trim().toLowerCase();
+      const searchOk =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        (p.tags || []).some((t) => t.toLowerCase().includes(q));
+      return levelOk && originOk && tagOk && searchOk;
     })
     .sort((a, b) => projectRelevance(b) - projectRelevance(a));
 
@@ -199,6 +207,12 @@ export default function OpenProjectsPage() {
         </div>
 
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search projects or tags..."
+            inputClassName="h-8 w-52"
+          />
           <div className="flex items-center gap-1">
             {(
               [

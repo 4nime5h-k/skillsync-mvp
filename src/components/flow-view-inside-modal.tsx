@@ -28,18 +28,18 @@ interface StepRow {
 interface FlowViewInsideModalProps {
   flow: Flow | null;
   prerequisiteName?: string;
-  isEnrolled: boolean;
-  isSaved: boolean;
+  isEnrolled?: boolean;
+  isSaved?: boolean;
   onClose: () => void;
-  onEnroll: (flow: Flow) => void;
-  onToggleSave: (flowId: string) => void;
+  onEnroll?: (flow: Flow) => void;
+  onToggleSave?: (flowId: string) => void;
 }
 
 export function FlowViewInsideModal({
   flow,
   prerequisiteName,
-  isEnrolled,
-  isSaved,
+  isEnrolled = false,
+  isSaved = false,
   onClose,
   onEnroll,
   onToggleSave,
@@ -239,36 +239,52 @@ export function FlowViewInsideModal({
           </div>
         </div>
 
-        {/* Footer Actions: Enroll + Save for Later */}
+        {/* Footer Actions: Enroll + Save for Later (or Close Preview) */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-6 py-3.5">
-          <button
-            type="button"
-            onClick={() => onToggleSave(flow.id)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-[6px] border px-3.5 text-[12px] font-medium transition ${
-              isSaved
-                ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
-                : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]"
-            }`}
-          >
-            <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-current" : ""}`} />
-            {isSaved ? "Saved for Later" : "Save for later"}
-          </button>
+          {onToggleSave ? (
+            <button
+              type="button"
+              onClick={() => onToggleSave(flow.id)}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-[6px] border px-3.5 text-[12px] font-medium transition ${
+                isSaved
+                  ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                  : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]"
+              }`}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-current" : ""}`} />
+              {isSaved ? "Saved for Later" : "Save for later"}
+            </button>
+          ) : (
+            <span className="font-mono text-[11px] text-[var(--text-faint)]">
+              Syllabus &amp; Gate Preview
+            </span>
+          )}
 
-          <button
-            type="button"
-            onClick={() => onEnroll(flow)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
-          >
-            {isEnrolled ? (
-              <>
-                <Check className="h-3.5 w-3.5" /> Open Flow
-              </>
-            ) : (
-              <>
-                Enroll Now <ArrowRight className="h-3.5 w-3.5" />
-              </>
-            )}
-          </button>
+          {onEnroll ? (
+            <button
+              type="button"
+              onClick={() => onEnroll(flow)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+            >
+              {isEnrolled ? (
+                <>
+                  <Check className="h-3.5 w-3.5" /> Open Flow
+                </>
+              ) : (
+                <>
+                  Enroll Now <ArrowRight className="h-3.5 w-3.5" />
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-4 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+            >
+              Close Preview
+            </button>
+          )}
         </div>
       </div>
     </div>

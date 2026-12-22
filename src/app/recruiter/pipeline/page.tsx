@@ -21,6 +21,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { BadgeEmblem } from "@/components/badge-emblem";
 import { UserAvatar } from "@/components/user-avatar";
+import { SearchInput } from "@/components/search-input";
 
 type Stage = "applied" | "shortlisted" | "interview" | "offered" | "hired" | "rejected";
 
@@ -269,16 +270,13 @@ export default function RecruiterPipelinePage() {
 
       {/* ATS Filter Bar */}
       <div className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search candidate or role..."
-            className="h-8 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 text-[12px] outline-none"
-          />
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search candidate or role..."
+          className="min-w-[200px] flex-1"
+          inputClassName="h-8 w-full bg-[var(--bg)]"
+        />
 
         <select
           value={jobFilter}

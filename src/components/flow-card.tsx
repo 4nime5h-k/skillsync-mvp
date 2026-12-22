@@ -50,7 +50,7 @@ export function FlowCard({ flow, moduleCount = 5, prerequisiteName, footer }: Fl
 
   return (
     <div
-      className={`group flex flex-col justify-between overflow-hidden rounded-[12px] border bg-[var(--surface)] transition hover:border-[var(--border-strong)] ${borderCls}`}
+      className={`group flex flex-col justify-between overflow-hidden rounded-[12px] border bg-[var(--surface)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.16)] ${borderCls}`}
     >
       <div>
         {/* Bespoke Geometric Vector Header */}

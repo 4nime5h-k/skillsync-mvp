@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Archive, ArrowRight, Bookmark, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Archive, ArrowRight, Bookmark, Eye, RotateCcw, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Flow } from "@/lib/types";
 import { FlowCard } from "@/components/flow-card";
+import { SearchInput } from "@/components/search-input";
+import { FlowViewInsideModal } from "@/components/flow-view-inside-modal";
 
 interface EnrollmentRow {
   id: string;
@@ -24,6 +26,7 @@ export default function MyFlowPage() {
   const [allFlowsMap, setAllFlowsMap] = useState<Record<string, Flow>>({});
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [tab, setTab] = useState<"enrolled" | "saved">("enrolled");
+  const [previewFlow, setPreviewFlow] = useState<Flow | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -187,16 +190,12 @@ export default function MyFlowPage() {
           </button>
         </div>
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search My Flow..."
-            className="h-8 w-56 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
-          />
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search My Flow..."
+          inputClassName="h-8 w-56"
+        />
       </div>
 
       {error && (
@@ -242,6 +241,14 @@ export default function MyFlowPage() {
                         >
                           Resume <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewFlow(r.flows)}
+                          title="View Inside"
+                          className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => toggleArchive(r)}
@@ -295,6 +302,14 @@ export default function MyFlowPage() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setPreviewFlow(flow)}
+                      title="View Inside"
+                      className="inline-flex h-8 items-center rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => removeSaved(flow.id)}
                       title="Remove from saved"
                       className="inline-flex h-8 items-center rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] text-[var(--text-muted)] hover:text-[#EB5757]"
@@ -308,6 +323,23 @@ export default function MyFlowPage() {
           })}
         </div>
       )}
+      <FlowViewInsideModal
+        flow={previewFlow}
+        isEnrolled={Boolean(previewFlow && rows.some((r) => r.flow_id === previewFlow.id))}
+        isSaved={Boolean(previewFlow && savedIds.includes(previewFlow.id))}
+        onClose={() => setPreviewFlow(null)}
+        onToggleSave={(id) => {
+          if (savedIds.includes(id)) removeSaved(id);
+        }}
+        onEnroll={(flow) => {
+          setPreviewFlow(null);
+          if (rows.some((r) => r.flow_id === flow.id)) {
+            window.open(`/candidate/flows/${flow.id}`, "_blank", "noopener,noreferrer");
+          } else {
+            void enrollFromSaved(flow);
+          }
+        }}
+      />
     </div>
   );
 }
