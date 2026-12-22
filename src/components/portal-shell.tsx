@@ -264,7 +264,7 @@ export function PortalShell({
     .toUpperCase();
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
+    <div className="flex min-h-screen w-full overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
       {/* Left Sidebar (240px fixed, collapsible to 64px, fit to screen) */}
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] transition-all duration-150 md:flex ${
@@ -360,7 +360,7 @@ export function PortalShell({
       {/* Mobile Drawer */}
       {mobileNav && (
         <div className="fixed inset-0 z-50 flex md:hidden">
-          <div className="flex w-64 flex-col justify-between border-r border-[var(--border)] bg-[var(--surface)] p-3">
+          <div className="flex w-64 max-w-[82vw] flex-col justify-between overflow-y-auto border-r border-[var(--border)] bg-[var(--surface)] p-3">
             <div>
               <div className="mb-3 flex items-center justify-between border-b border-[var(--border)] pb-3">
                 <SkillSyncLogo href={roleHomePath(profile.role)} />
@@ -411,17 +411,17 @@ export function PortalShell({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Header Bar (56px height, 1px bottom border) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--bg)]/95 px-4 backdrop-blur-sm sm:px-6">
-          <div className="flex items-center gap-2.5">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg)]/95 px-3 backdrop-blur-sm sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileNav(true)}
               aria-label="Open menu"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--border)] md:hidden"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] md:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="flex items-center gap-1">
+            <div className="hidden items-center gap-1 sm:flex">
               <button
                 type="button"
                 onClick={() => window.history.back()}
@@ -441,14 +441,14 @@ export function PortalShell({
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="flex items-center gap-2 text-[13px]">
-              <span className="text-[var(--text-muted)]">{roleLabel(profile.role)}</span>
-              <span className="text-[var(--text-faint)]">/</span>
-              <span className="font-medium text-[var(--text)]">{pageTitle}</span>
+            <div className="flex min-w-0 items-center gap-2 text-[13px]">
+              <span className="hidden text-[var(--text-muted)] sm:inline">{roleLabel(profile.role)}</span>
+              <span className="hidden text-[var(--text-faint)] sm:inline">/</span>
+              <span className="truncate font-medium text-[var(--text)]">{pageTitle}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {profile.role === "candidate" && (
               <>
                 <Link
@@ -469,7 +469,7 @@ export function PortalShell({
                   <span className="hidden text-[var(--text-muted)] sm:inline">Credits</span>
                 </Link>
 
-                <div ref={earnRef} className="relative">
+                <div ref={earnRef} className="relative hidden md:block">
                 <button
                   type="button"
                   onClick={() => setEarnOpen((o) => !o)}
@@ -569,7 +569,7 @@ export function PortalShell({
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-2 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
+                <div className="absolute right-0 top-full z-50 mt-2 w-[min(20rem,calc(100vw-1.5rem))] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-2 shadow-[0_8px_32px_rgba(0,0,0,0.25)]">
                   <div className="flex items-center justify-between border-b border-[var(--border)] px-2 py-1.5">
                     <span className="text-[12px] font-semibold">
                       Notifications {unreadCount > 0 ? `(${unreadCount})` : ""}
@@ -630,7 +630,7 @@ export function PortalShell({
         </header>
 
         {/* Main Workspace */}
-        <main className="mx-auto w-full max-w-[1200px] flex-1 p-6 lg:p-8">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 p-3.5 sm:p-6 lg:p-8">{children}</main>
       </div>
 
       <OnboardingTour role={profile.role} open={tourOpen} onClose={handleCloseTour} />
