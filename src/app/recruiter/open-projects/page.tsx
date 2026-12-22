@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Edit3, Plus, Trash2, X } from "lucide-react";
+import { Edit3, Plus, Search, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { OpenProject, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { OpenProjectCard } from "@/components/open-project-card";
+import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 
 export default function RecruiterOpenProjectsPage() {
   const [projects, setProjects] = useState<OpenProject[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -93,12 +96,27 @@ export default function RecruiterOpenProjectsPage() {
     return <p className="text-[13px] text-[var(--text-muted)]">Loading open challenges...</p>;
   }
 
+  const allTags = Array.from(new Set(projects.flatMap((p) => p.tags || []))).sort();
+  const visibleProjects = projects.filter((p) => {
+    if (selectedTag && !(p.tags || []).includes(selectedTag)) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (
+      q &&
+      !p.title.toLowerCase().includes(q) &&
+      !p.description.toLowerCase().includes(q) &&
+      !(p.tags || []).some((t) => t.toLowerCase().includes(q))
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
-            Recruiter Open Challenges
+            Recruiter Open Challenges ({visibleProjects.length})
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
             Hiring challenges you publish are highlighted in{" "}
@@ -106,58 +124,87 @@ export default function RecruiterOpenProjectsPage() {
           </p>
         </div>
 
-        <Link
-          href="/recruiter/open-projects/new"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
-        >
-          <Plus className="h-3.5 w-3.5" /> New Hiring Challenge
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search challenges or tags..."
+              className="h-8 w-48 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
+            />
+          </div>
+          <Link
+            href="/recruiter/open-projects/new"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+          >
+            <Plus className="h-3.5 w-3.5" /> New Hiring Challenge
+          </Link>
+        </div>
       </div>
 
-      {projects.length === 0 ? (
+      <CollapsibleTagRow
+        tags={allTags}
+        initialCount={7}
+        selectedTag={selectedTag ?? undefined}
+        onSelect={(t) => setSelectedTag((prev) => (prev === t ? null : t))}
+      />
+
+      {visibleProjects.length === 0 ? (
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
-          <p className="text-[14px] font-medium">No hiring challenges yet</p>
+          <p className="text-[14px] font-medium">
+            {projects.length === 0 ? "No hiring challenges yet" : "No matching hiring challenges"}
+          </p>
           <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-            Create your first open challenge to scout candidates by real shipped builds.
+            {projects.length === 0
+              ? "Create your first open challenge to scout candidates by real shipped builds."
+              : "Try clearing filters or create a new hiring challenge."}
           </p>
         </div>
       ) : (
-        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p) => (
-            <OpenProjectCard
-              key={p.id}
-              project={p}
-              footer={
-                <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                  <Link
-                    href={`/recruiter/open-projects/${p.id}`}
-                    className="inline-flex h-7 items-center gap-1 rounded-[6px] bg-[#F59E0B] px-2.5 text-[11px] font-semibold text-black hover:opacity-90"
-                  >
-                    Hiring Funnel →
-                  </Link>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(p)}
-                      className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
-                    >
-                      <Edit3 className="h-3 w-3" /> Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(p.id)}
-                      className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#EF4444]/30 px-2.5 text-[12px] text-[#EF4444] hover:bg-[#EF4444]/10"
-                    >
-                      <Trash2 className="h-3 w-3" /> Delete
-                    </button>
-                  </div>
-                </div>
-              }
-            />
-          ))}
-        </div>
+        <CollapsibleListSection
+          items={visibleProjects}
+          limit={6}
+          renderItems={(items) => (
+            <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((p) => (
+                <OpenProjectCard
+                  key={p.id}
+                  project={p}
+                  footer={
+                    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                      <Link
+                        href={`/recruiter/open-projects/${p.id}`}
+                        className="inline-flex h-7 items-center gap-1 rounded-[6px] bg-[#F59E0B] px-2.5 text-[11px] font-semibold text-black hover:opacity-90"
+                      >
+                        Hiring Funnel →
+                      </Link>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(p)}
+                          className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                        >
+                          <Edit3 className="h-3 w-3" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(p.id)}
+                          className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#EF4444]/30 px-2.5 text-[12px] text-[#EF4444] hover:bg-[#EF4444]/10"
+                        >
+                          <Trash2 className="h-3 w-3" /> Delete
+                        </button>
+                      </div>
+                    </div>
+                  }
+                />
+              ))}
+            </div>
+          )}
+        />
       )}
 
       {drawerOpen && (

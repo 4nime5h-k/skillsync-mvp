@@ -16,6 +16,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { Profile, roleHomePath, roleLabel, UserRole } from "@/lib/types";
 import { UserAvatar } from "./user-avatar";
+import { useUserProfile } from "./user-profile-provider";
 
 interface MessageRow {
   id: string;
@@ -86,6 +87,7 @@ function formatDayLabel(iso: string): string {
 }
 
 export function MessagesInbox() {
+  const { profile: liveProfile } = useUserProfile();
   const [meId, setMeId] = useState<string>("");
   const [contacts, setContacts] = useState<Profile[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
@@ -112,27 +114,37 @@ export function MessagesInbox() {
 
   const load = async () => {
     const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-    setMeId(user.id);
+    let uid = liveProfile?.id || "";
+    let viewerRole = liveProfile?.role;
+    if (!uid) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      uid = user.id;
+      const { data: myProf } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", uid)
+        .single();
+      viewerRole = myProf?.role as UserRole | undefined;
+    }
+    setMeId(uid);
 
-    const [{ data: myProf }, { data: users }, { data: msgs }] = await Promise.all([
-      supabase.from("profiles").select("role").eq("id", user.id).single(),
+    const [{ data: users }, { data: msgs }] = await Promise.all([
       supabase
         .from("profiles")
         .select("id, role, full_name, username, avatar_id")
-        .neq("id", user.id)
+        .neq("id", uid)
         .order("full_name"),
       supabase
         .from("messages")
         .select("*")
-        .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
+        .or(`sender_id.eq.${uid},recipient_id.eq.${uid}`)
         .order("created_at", { ascending: true }),
     ]);
 
-    const viewerIsRecruiter = myProf?.role === "recruiter";
+    const viewerIsRecruiter = viewerRole === "recruiter";
     const userList = ((users as Profile[]) || []).map((u) =>
       !viewerIsRecruiter && u.role === "recruiter"
         ? { ...u, full_name: "Hiring Partner", username: "hiring_partner", avatar_id: "avatar-3" }
@@ -146,7 +158,7 @@ export function MessagesInbox() {
       const latestMsg = msgList[msgList.length - 1];
       if (latestMsg) {
         const partnerId =
-          latestMsg.sender_id === user.id ? latestMsg.recipient_id : latestMsg.sender_id;
+          latestMsg.sender_id === uid ? latestMsg.recipient_id : latestMsg.sender_id;
         setSelectedId(partnerId);
       } else {
         setSelectedId(userList[0].id);
@@ -329,11 +341,17 @@ export function MessagesInbox() {
       : trimmed;
 
     const supabase = createClient();
-    await supabase.from("messages").insert({
+    const { error: sendError } = await supabase.from("messages").insert({
       sender_id: meId,
       recipient_id: selectedContact.id,
       body: bodyPayload,
     });
+
+    if (sendError) {
+      setMediaError(`Failed to send message: ${sendError.message}`);
+      setSending(false);
+      return;
+    }
 
     await supabase.from("notifications").insert({
       user_id: selectedContact.id,

@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Edit3, Plus, Trash2, X } from "lucide-react";
+import { Edit3, Plus, Search, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Flow, SkillLevel, SubmissionLinkType, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
 import { FlowCard } from "@/components/flow-card";
+import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
 
 interface StepDraft {
   title: string;
@@ -25,6 +26,9 @@ interface McqDraft {
 export default function RecruiterFlowsPage() {
   const [flows, setFlows] = useState<Flow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [tierFilter, setTierFilter] = useState<number>(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingFlowId, setEditingFlowId] = useState<string | null>(null);
 
@@ -238,72 +242,134 @@ export default function RecruiterFlowsPage() {
 
   if (loading) return <p className="text-[13px] text-[var(--text-muted)]">Loading recruiter flows...</p>;
 
+  const allTags = Array.from(new Set(flows.flatMap((f) => f.required_tags || []))).sort();
+  const visibleFlows = flows.filter((f) => {
+    if (tierFilter && (f.level_tier ?? 1) !== tierFilter) return false;
+    if (selectedTag && !(f.required_tags || []).includes(selectedTag)) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (
+      q &&
+      !f.title.toLowerCase().includes(q) &&
+      !f.description.toLowerCase().includes(q) &&
+      !(f.required_tags || []).some((t) => t.toLowerCase().includes(q))
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-[24px] font-semibold tracking-[-0.015em]">
-            Sponsored Flows ({flows.length})
+            Sponsored Flows ({visibleFlows.length})
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
             Create role-specific prep flows for candidates. Flows you create are highlighted in Gold across SkillSync.
           </p>
         </div>
 
-        <Link
-          href="/recruiter/flows/new"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
-        >
-          <Plus className="h-3.5 w-3.5" /> New Sponsored Flow
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--text-faint)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search flows or tags..."
+              className="h-8 w-48 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-[12px] outline-none"
+            />
+          </div>
+          <select
+            value={tierFilter}
+            onChange={(e) => setTierFilter(Number(e.target.value))}
+            className="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] outline-none"
+          >
+            <option value={0}>All Tiers</option>
+            <option value={1}>Beginner</option>
+            <option value={2}>Intermediate</option>
+            <option value={3}>Advanced</option>
+          </select>
+          <Link
+            href="/recruiter/flows/new"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+          >
+            <Plus className="h-3.5 w-3.5" /> New Sponsored Flow
+          </Link>
+        </div>
       </div>
 
-      {flows.length === 0 ? (
+      <CollapsibleTagRow
+        tags={allTags}
+        initialCount={7}
+        selectedTag={selectedTag ?? undefined}
+        onSelect={(t) => setSelectedTag((prev) => (prev === t ? null : t))}
+      />
+
+      {visibleFlows.length === 0 ? (
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-[13px] text-[var(--text-muted)]">
-          No recruiter-sponsored flows yet. Click &ldquo;New Sponsored Flow&rdquo; to publish a hiring prep path.
+          {flows.length === 0
+            ? 'No recruiter-sponsored flows yet. Click "New Sponsored Flow" to publish a hiring prep path.'
+            : "No matching sponsored flows. Try clearing filters."}
         </div>
       ) : (
-        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {flows.map((flow) => (
-            <FlowCard
-              key={flow.id}
-              flow={flow}
-              footer={
-                <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleStatus(flow)}
-                    className={`h-7 rounded-[6px] border px-2.5 font-mono text-[10px] font-medium ${
-                      flow.status === "published"
-                        ? "border-[#27A644]/35 bg-[#27A644]/10 text-[#27A644]"
-                        : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]"
-                    }`}
-                  >
-                    {flow.status === "published" ? "Published" : "Draft"}
-                  </button>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(flow)}
-                      className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-hover)]"
-                    >
-                      <Edit3 className="h-3 w-3" /> Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteFlow(flow)}
-                      className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2 text-[11px] text-[#EB5757] hover:bg-[#EB5757]/10"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
-              }
-            />
-          ))}
-        </div>
+        <CollapsibleListSection
+          items={visibleFlows}
+          limit={6}
+          renderItems={(items) => (
+            <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((flow) => (
+                <FlowCard
+                  key={flow.id}
+                  flow={flow}
+                  footer={
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between font-mono text-[11px]">
+                        <span
+                          className={`rounded-full px-2 py-0.5 uppercase ${
+                            flow.status === "published"
+                              ? "bg-[#27A644]/15 text-[#27A644]"
+                              : "bg-[#F0BF00]/15 text-[#F0BF00]"
+                          }`}
+                        >
+                          {flow.status}
+                        </span>
+                        <span className="text-[var(--text-faint)]">Gate {flow.pass_threshold}%</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleStatus(flow)}
+                          className="h-8 flex-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+                        >
+                          {flow.status === "published" ? "Draft" : "Publish"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEdit(flow)}
+                          className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                        >
+                          <Edit3 className="h-3 w-3" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteFlow(flow)}
+                          title="Remove flow"
+                          className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[#EB5757]/30 px-2.5 text-[12px] text-[#EB5757] hover:bg-[#EB5757]/10"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  }
+                />
+              ))}
+            </div>
+          )}
+        />
       )}
 
       {drawerOpen && (

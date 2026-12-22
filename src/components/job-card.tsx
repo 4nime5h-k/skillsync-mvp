@@ -38,6 +38,17 @@ export function JobCard({ job, earnedBadges, footer }: JobCardProps) {
             Recruiter Direct
           </span>
           <div className="relative z-10 flex items-center gap-1.5">
+            {job.status && (
+              <span
+                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${
+                  job.status === "open"
+                    ? "border-[#27A644]/40 bg-[#27A644]/15 text-[#27A644]"
+                    : "border-[var(--border)] bg-[var(--bg)]/85 text-[var(--text-muted)]"
+                }`}
+              >
+                {job.status}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--border)] bg-[var(--bg)]/85 px-2 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
               <Briefcase className="h-3 w-3" /> {job.employment_type}
             </span>

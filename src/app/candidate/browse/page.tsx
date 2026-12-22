@@ -35,7 +35,9 @@ export default function BrowseFlowsPage() {
     try {
       const saved = JSON.parse(localStorage.getItem("skillsync-saved-flows") || "[]");
       if (Array.isArray(saved)) setSavedIds(saved);
-    } catch {}
+    } catch (err) {
+      console.warn("Unable to read saved flows from localStorage:", err);
+    }
 
     const [{ data: fls }, { data: enrs }, { data: prof }] = await Promise.all([
       supabase.from("flows").select("*").eq("status", "published").order("created_at"),
@@ -74,7 +76,9 @@ export default function BrowseFlowsPage() {
       const next = prev.includes(flowId) ? prev.filter((id) => id !== flowId) : [...prev, flowId];
       try {
         localStorage.setItem("skillsync-saved-flows", JSON.stringify(next));
-      } catch {}
+      } catch (err) {
+        console.warn("Unable to save flows to localStorage:", err);
+      }
       return next;
     });
   };

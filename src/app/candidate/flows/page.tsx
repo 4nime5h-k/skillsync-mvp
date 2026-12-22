@@ -39,7 +39,9 @@ export default function MyFlowPage() {
     try {
       const parsed = JSON.parse(localStorage.getItem("skillsync-saved-flows") || "[]");
       if (Array.isArray(parsed)) localSaved = parsed;
-    } catch {}
+    } catch (err) {
+      console.warn("Unable to read saved flows from localStorage:", err);
+    }
     setSavedIds(localSaved);
 
     const [{ data: enrData }, { data: allFlows }] = await Promise.all([
@@ -94,7 +96,9 @@ export default function MyFlowPage() {
     setSavedFlows((prev) => prev.filter((f) => f.id !== flowId));
     try {
       localStorage.setItem("skillsync-saved-flows", JSON.stringify(next));
-    } catch {}
+    } catch (err) {
+      console.warn("Unable to save flows to localStorage:", err);
+    }
   };
 
   const enrollFromSaved = async (flow: Flow) => {

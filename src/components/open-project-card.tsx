@@ -62,7 +62,7 @@ export function OpenProjectCard({ project, footer }: OpenProjectCardProps) {
 
         <div className="p-5 pt-4">
           {/* Author Highlight Badges */}
-          {(project.is_expert_designed || project.is_recruiter_designed) && (
+          {(project.is_expert_designed || project.is_recruiter_designed || project.is_hackathon) && (
             <div className="mb-2.5 flex flex-wrap gap-1.5">
               {project.is_expert_designed && (
                 <span className="rounded-full border border-[#D946EF]/40 bg-[#D946EF]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#D946EF]">
@@ -72,6 +72,11 @@ export function OpenProjectCard({ project, footer }: OpenProjectCardProps) {
               {project.is_recruiter_designed && (
                 <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#F59E0B]">
                   Sponsored by Recruiter
+                </span>
+              )}
+              {project.is_hackathon && (
+                <span className="rounded-full border border-[#38BDF8]/40 bg-[#38BDF8]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#38BDF8]">
+                  Hackathon{project.hire_reward ? ` · ${project.hire_reward}` : ""}
                 </span>
               )}
             </div>

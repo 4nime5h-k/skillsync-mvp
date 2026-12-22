@@ -1,18 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ShieldCheck, X } from "lucide-react";
 
 export function ExpertValueSplash() {
-  const [dismissed, setDismissed] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("skillsync-expert-splash") === "1";
-  });
+  const [dismissed, setDismissed] = useState(true);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        setDismissed(window.localStorage.getItem("skillsync-expert-splash") === "1");
+      } catch (err) {
+        console.warn("Unable to read expert splash state:", err);
+        setDismissed(false);
+      }
+    });
+  }, []);
 
   if (dismissed) return null;
 
   const dismiss = () => {
-    window.localStorage.setItem("skillsync-expert-splash", "1");
+    try {
+      window.localStorage.setItem("skillsync-expert-splash", "1");
+    } catch (err) {
+      console.warn("Unable to persist expert splash state:", err);
+    }
     setDismissed(true);
   };
 

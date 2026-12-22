@@ -292,7 +292,9 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
         const next = [slug, ...prev.filter((s) => s !== slug)].slice(0, 4);
         try {
           localStorage.setItem("skillsync-recent-communities", JSON.stringify(next));
-        } catch {}
+        } catch (err) {
+          console.warn("Unable to save recent communities:", err);
+        }
         return next;
       });
     }
@@ -303,7 +305,9 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
       const next = prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug];
       try {
         localStorage.setItem("skillsync-joined-communities", JSON.stringify(next));
-      } catch {}
+      } catch (err) {
+        console.warn("Unable to save joined communities:", err);
+      }
       return next;
     });
   };
