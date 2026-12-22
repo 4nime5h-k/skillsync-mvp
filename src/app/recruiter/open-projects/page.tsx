@@ -124,7 +124,7 @@ export default function RecruiterOpenProjectsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => (
             <OpenProjectCard
               key={p.id}

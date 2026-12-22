@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Briefcase, Check } from "lucide-react";
+import { ArrowLeft, Briefcase, Check, HelpCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { OpenProject, TRACK_OPTIONS } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
@@ -245,7 +245,7 @@ export default function RecruiterNewOpenProjectPage() {
                 Hackathon Hiring Challenge (Reward = Job / Interview Pipeline)
               </label>
               <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                Hidden Tags: {hiddenTags.length}/15
+                Custom Skills: {hiddenTags.length}/15
               </span>
             </div>
 
@@ -289,8 +289,14 @@ export default function RecruiterNewOpenProjectPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#F59E0B]">
-                Blind Hidden Evaluation Tags (Max 15 · Invisible to Candidates)
+              <label className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#F59E0B]">
+                <span>Custom Skills (Max 15)</span>
+                <span
+                  title="Custom skills added here can be viewed only by you and are scored blindly against candidate submissions."
+                  className="inline-flex cursor-help text-[#F59E0B]/80 hover:text-[#F59E0B]"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                </span>
               </label>
               <TagPicker
                 selected={hiddenTags}

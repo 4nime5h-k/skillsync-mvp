@@ -226,7 +226,7 @@ export default function RecruiterTalentSearchPage() {
           No candidates match your current filters.
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           {filtered.map((c) => {
             return (
               <div

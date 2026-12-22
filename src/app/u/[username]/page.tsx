@@ -181,7 +181,7 @@ export default async function PublicProfilePage({
             Verified Badges ({badges?.length || 0})
           </h2>
           {badges && badges.length > 0 ? (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid items-start gap-3 sm:grid-cols-2">
               {badges.map((b: Record<string, unknown>) => {
                 const flw = b.flows as { title?: string } | null;
                 return (
@@ -247,7 +247,7 @@ export default async function PublicProfilePage({
             Personal Projects ({customProjects?.length || 0})
           </h2>
           {customProjects && customProjects.length > 0 ? (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid items-start gap-3 sm:grid-cols-2">
               {customProjects.map((p: Record<string, unknown>) => (
                 <div
                   key={String(p.id)}
@@ -280,7 +280,7 @@ export default async function PublicProfilePage({
             <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               External Certificates ({profile.external_certs.length})
             </h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid items-start gap-3 sm:grid-cols-2">
               {(profile.external_certs as ExternalCertItem[]).map((cert, idx) => (
                 <div
                   key={idx}

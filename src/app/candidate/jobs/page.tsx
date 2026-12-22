@@ -277,7 +277,7 @@ export default function CandidateJobsPage() {
         items={visibleJobs}
         limit={6}
         renderItems={(items) => (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((job) => {
               const reqBadges = job.required_badges || [];
               const missingBadges = reqBadges.filter((b) => !earnedBadges.has(b));

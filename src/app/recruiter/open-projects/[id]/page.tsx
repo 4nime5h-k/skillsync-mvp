@@ -146,8 +146,11 @@ export default function RecruiterOpenProjectFunnelPage() {
 
       {(project.hidden_tags || []).length > 0 && (
         <div className="rounded-[10px] border border-[#F59E0B]/35 bg-[#F59E0B]/5 p-4">
-          <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#F59E0B]">
-            <Sparkles className="h-3 w-3" /> Blind Hidden Evaluation Tags (Only Visible to You)
+          <p
+            title="Custom skills added here can be viewed only by you."
+            className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#F59E0B]"
+          >
+            <Sparkles className="h-3 w-3" /> Custom Skills (Only Visible to You)
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {(project.hidden_tags || []).map((t) => (
@@ -245,7 +248,7 @@ export default function RecruiterOpenProjectFunnelPage() {
               {(s.matched_tokens || []).length > 0 && (
                 <div className="flex flex-wrap items-center gap-1">
                   <span className="mr-1 font-mono text-[10px] text-[var(--text-faint)]">
-                    Matched Hidden Tags:
+                    Matched Custom Skills:
                   </span>
                   {s.matched_tokens.map((t) => (
                     <span

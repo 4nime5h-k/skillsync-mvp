@@ -134,7 +134,7 @@ export default function ExpertReviewsPage() {
             items={openSubs}
             limit={6}
             renderItems={(visible) => (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid items-start gap-3 md:grid-cols-2">
                 {visible.map((os) => (
                   <Link
                     key={os.id}
@@ -180,7 +180,7 @@ export default function ExpertReviewsPage() {
           items={displayed}
           limit={8}
           renderItems={(visible) => (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid items-start gap-3 md:grid-cols-2">
               {visible.map((item) => (
                 <Link
                   key={item.id}

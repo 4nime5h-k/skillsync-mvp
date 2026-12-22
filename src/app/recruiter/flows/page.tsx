@@ -265,7 +265,7 @@ export default function RecruiterFlowsPage() {
           No recruiter-sponsored flows yet. Click &ldquo;New Sponsored Flow&rdquo; to publish a hiring prep path.
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {flows.map((flow) => (
             <FlowCard
               key={flow.id}

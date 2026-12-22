@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   CheckCircle2,
   ExternalLink,
+  HelpCircle,
   SlidersHorizontal,
   Sparkles,
   UserCheck,
@@ -248,8 +249,14 @@ export default function RecruiterJdMatcherPage() {
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-[12px] font-medium text-[var(--text-secondary)]">
-                Custom / Hidden Skills (Max 15)
+              <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
+                <span>Custom Skills (Max 15)</span>
+                <span
+                  title="Custom skills added here can be viewed only by you and are used by our matching engine to rank candidates."
+                  className="inline-flex cursor-help text-[var(--text-faint)] hover:text-[var(--text)]"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                </span>
               </label>
               <span className="font-mono text-[10px] text-[var(--text-faint)]">
                 {manualSkills.length}/15

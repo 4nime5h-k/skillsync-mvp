@@ -272,7 +272,7 @@ export default function OpenProjectsPage() {
         items={visible}
         limit={6}
         renderItems={(items) => (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((p) => {
               const sub = submissions.find((s) => s.project_id === p.id);
               return (

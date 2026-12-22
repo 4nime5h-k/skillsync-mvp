@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Briefcase, Check } from "lucide-react";
+import { ArrowLeft, Briefcase, Check, HelpCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { TagPicker } from "@/components/tag-picker";
 import { JobCard, JobCardData } from "@/components/job-card";
@@ -268,16 +268,19 @@ export default function RecruiterNewJobPage() {
 
           <div className="rounded-[10px] border border-[#F59E0B]/35 bg-[#F59E0B]/5 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-[12px] font-semibold text-[#F59E0B]">
-                Blind Hidden Evaluation Tags (Max 15 · Invisible to Candidates)
+              <label className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#F59E0B]">
+                <span>Custom Skills (Max 15)</span>
+                <span
+                  title="Custom skills added here can be viewed only by you. Candidates cannot see them, and our engine scores their applications against them."
+                  className="inline-flex cursor-help text-[#F59E0B]/80 hover:text-[#F59E0B]"
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                </span>
               </label>
               <span className="font-mono text-[10px] text-[var(--text-muted)]">
                 {hiddenTags.length}/15
               </span>
             </div>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Candidates cannot see these tags. When they apply with up to 10 tags + their explanation, our algorithm scores their blind match against these hidden tags.
-            </p>
             <TagPicker
               selected={hiddenTags}
               onChange={(next) => setHiddenTags(next.slice(0, 15))}
