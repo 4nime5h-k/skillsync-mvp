@@ -456,23 +456,36 @@ export default function FlowFinalTestPage() {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
-              {!examSubmitted ? (
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
-                >
-                  {submitting ? "Grading..." : "Submit Final Test"}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => initAttempt(flow, rawMcqs)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> Retry Exam (Fresh Shuffle)
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-3">
+                {!examSubmitted ? (
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+                  >
+                    {submitting ? "Grading..." : "Final Submit"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => initAttempt(flow, rawMcqs)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Retry Exam (Fresh Shuffle)
+                  </button>
+                )}
+                {mcqScore !== null && (
+                  <span
+                    className={`rounded-full px-3 py-1 font-mono text-[12px] font-semibold ${
+                      mcqPassed
+                        ? "bg-[#27A644]/15 text-[#27A644]"
+                        : "bg-[#EB5757]/15 text-[#EB5757]"
+                    }`}
+                  >
+                    Score: {mcqScore}%
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => initAttempt(flow, rawMcqs)}

@@ -12,6 +12,8 @@ import {
   ScreeningQuestionRow,
 } from "@/lib/roadmap";
 import { RoadmapFlowchart } from "@/components/roadmap-flowchart";
+import { RichQuizCard } from "@/components/rich-quiz-card";
+import { RichQuestion, seededShuffle } from "@/lib/flow-question-bank";
 
 export default function CandidateScreeningPage() {
   const router = useRouter();
@@ -20,8 +22,10 @@ export default function CandidateScreeningPage() {
   const [selectingTrack, setSelectingTrack] = useState(false);
 
   const [questions, setQuestions] = useState<ScreeningQuestionRow[]>([]);
+  const [richQuestions, setRichQuestions] = useState<RichQuestion[]>([]);
   const [flows, setFlows] = useState<Flow[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [reasonings, setReasonings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [savingTrack, setSavingTrack] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -34,9 +38,35 @@ export default function CandidateScreeningPage() {
       supabase.from("screening_questions").select("*").eq("track", track).order("id"),
       supabase.from("flows").select("*").eq("status", "published"),
     ]);
-    setQuestions((qs as ScreeningQuestionRow[]) || []);
+    const rawList = (qs as ScreeningQuestionRow[]) || [];
+    // Deduplicate and mix difficulty unpredictably (Easy / Medium / Hard interleaved)
+    const seen = new Set<string>();
+    const uniqueRaw = rawList.filter((q) => {
+      const k = q.question.trim().toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    const mixed = seededShuffle(uniqueRaw, `screen-${track}-${Date.now()}`);
+    const mappedRich: RichQuestion[] = mixed.map((q, idx) => ({
+      id: q.id,
+      stepId: null,
+      difficulty: q.tier === "limit" ? "hard" : idx % 2 === 0 ? "easy" : "medium",
+      question: q.question,
+      contextPrompt: `Checking ${q.sub_skill || q.category} reasoning (${
+        q.tier === "limit" ? "high-level edge case" : "applied workflow"
+      }).`,
+      options: seededShuffle([...(q.options_json || [])], `${q.id}-${Date.now()}`),
+      correctAnswer: q.correct_answer,
+      whyCorrect: `"${q.correct_answer}" best satisfies ${q.sub_skill || q.category} constraints here.`,
+      whyOthersFail: "Other choices miss key edge cases or misapply core behavior.",
+    }));
+
+    setQuestions(mixed);
+    setRichQuestions(mappedRich);
     setFlows((fls as Flow[]) || []);
     setAnswers({});
+    setReasonings({});
     setEvaluation(null);
     setLoading(false);
   };
@@ -298,26 +328,48 @@ export default function CandidateScreeningPage() {
           </h2>
           <RoadmapFlowchart nodes={evaluation.roadmap} />
         </div>
+
+        {/* Graded Questions Review with Green/Red Explanations */}
+        <div className="space-y-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-semibold">
+              Graded Screening Review ({evaluation.overallScorePct}% Overall)
+            </h2>
+            <span className="rounded-full bg-[var(--accent)]/15 px-3 py-1 font-mono text-[12px] font-semibold text-[var(--accent)]">
+              Score: {evaluation.overallScorePct}%
+            </span>
+          </div>
+          <div className="space-y-4 pt-2">
+            {richQuestions.map((rq, idx) => (
+              <RichQuizCard
+                key={rq.id}
+                index={idx}
+                question={rq}
+                selectedOption={answers[rq.id]}
+                reasoning={reasonings[rq.id] || ""}
+                submitted={true}
+                onSelectOption={() => {}}
+                onChangeReasoning={() => {}}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
-
-  const foundationQuestions = questions.slice(0, 10);
-  const practicalQuestions = questions.slice(10, 20);
-  const limitQuestions = questions.slice(20);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--accent)]">
-            {questions.length}-Question Diagnostic · {targetTrack}
+            {richQuestions.length}-Question Mixed Diagnostic · {targetTrack}
           </p>
           <h1 className="mt-1 text-[24px] font-semibold tracking-[-0.015em]">
             {targetTrack} Screening
           </h1>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">
-            10 True Foundations → 10 Practical Core Skills → 5 High-Level Limit-Check Questions.
+            Easy, Medium, and High-Level questions are randomly mixed to test how quickly you adapt. Explain why each option is correct, then click Final Submit.
           </p>
         </div>
 
@@ -330,159 +382,30 @@ export default function CandidateScreeningPage() {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-8">
-        <section className="space-y-3">
-          <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">
-            Part 1 · True Foundations (Questions 1–{foundationQuestions.length})
-          </h2>
-          {foundationQuestions.map((q, idx) => (
-            <div
-              key={q.id}
-              className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[13px] font-medium">
-                  <span className="mr-2 font-mono text-[12px] text-[var(--text-faint)]">
-                    Q{idx + 1}.
-                  </span>
-                  {q.question}
-                </p>
-                <span className="shrink-0 rounded-[5px] border border-[var(--border)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-faint)]">
-                  {q.sub_skill}
-                </span>
-              </div>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {richQuestions.map((rq, idx) => (
+          <RichQuizCard
+            key={rq.id}
+            index={idx}
+            question={rq}
+            selectedOption={answers[rq.id]}
+            reasoning={reasonings[rq.id] || ""}
+            submitted={false}
+            onSelectOption={(opt) => setAnswers((p) => ({ ...p, [rq.id]: opt }))}
+            onChangeReasoning={(txt) => setReasonings((p) => ({ ...p, [rq.id]: txt }))}
+          />
+        ))}
 
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {(q.options_json || []).map((opt) => (
-                  <label
-                    key={opt}
-                    className={`flex cursor-pointer items-center gap-2 rounded-[6px] border px-3 py-2 text-[12px] transition ${
-                      answers[q.id] === opt
-                        ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]"
-                        : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name={q.id}
-                      value={opt}
-                      checked={answers[q.id] === opt}
-                      onChange={() => setAnswers((p) => ({ ...p, [q.id]: opt }))}
-                      className="accent-[var(--accent)]"
-                    />
-                    <span>{opt}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          ))}
-        </section>
-
-        {practicalQuestions.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">
-              Part 2 · Practical Core Skills (Questions 11–{10 + practicalQuestions.length})
-            </h2>
-            {practicalQuestions.map((q, idx) => (
-              <div
-                key={q.id}
-                className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[13px] font-medium">
-                    <span className="mr-2 font-mono text-[12px] text-[var(--text-faint)]">
-                      Q{11 + idx}.
-                    </span>
-                    {q.question}
-                  </p>
-                  <span className="shrink-0 rounded-[5px] border border-[var(--border)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-faint)]">
-                    {q.sub_skill}
-                  </span>
-                </div>
-
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {(q.options_json || []).map((opt) => (
-                    <label
-                      key={opt}
-                      className={`flex cursor-pointer items-center gap-2 rounded-[6px] border px-3 py-2 text-[12px] transition ${
-                        answers[q.id] === opt
-                          ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]"
-                          : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={q.id}
-                        value={opt}
-                        checked={answers[q.id] === opt}
-                        onChange={() => setAnswers((p) => ({ ...p, [q.id]: opt }))}
-                        className="accent-[var(--accent)]"
-                      />
-                      <span>{opt}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </section>
-        )}
-
-        {limitQuestions.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-[14px] font-semibold text-[var(--text-secondary)]">
-              Part 3 · Limit-Check: Debugging, Architecture &amp; Performance (Questions 21–{20 + limitQuestions.length})
-            </h2>
-            {limitQuestions.map((q, idx) => (
-              <div
-                key={q.id}
-                className="rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] p-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[13px] font-medium">
-                    <span className="mr-2 font-mono text-[12px] text-[var(--accent)]">
-                      Q{21 + idx}.
-                    </span>
-                    {q.question}
-                  </p>
-                  <span className="shrink-0 rounded-[5px] border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[11px] text-[var(--accent)]">
-                    Limit Check · {q.sub_skill}
-                  </span>
-                </div>
-
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {(q.options_json || []).map((opt) => (
-                    <label
-                      key={opt}
-                      className={`flex cursor-pointer items-center gap-2 rounded-[6px] border px-3 py-2 text-[12px] transition ${
-                        answers[q.id] === opt
-                          ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]"
-                          : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={q.id}
-                        value={opt}
-                        checked={answers[q.id] === opt}
-                        onChange={() => setAnswers((p) => ({ ...p, [q.id]: opt }))}
-                        className="accent-[var(--accent)]"
-                      />
-                      <span>{opt}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </section>
-        )}
-
-        <div className="flex justify-end pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface)] p-4">
+          <span className="font-mono text-[12px] text-[var(--text-muted)]">
+            Answered: {Object.keys(answers).length} / {richQuestions.length}
+          </span>
           <button
             type="submit"
-            disabled={submitting || questions.length === 0}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+            disabled={submitting || richQuestions.length === 0}
+            className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-5 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
           >
-            {submitting ? "Generating Roadmap..." : "Submit & Generate Prerequisite Roadmap"}
+            {submitting ? "Calculating Score & Roadmap..." : "Final Submit"}
           </button>
         </div>
       </form>

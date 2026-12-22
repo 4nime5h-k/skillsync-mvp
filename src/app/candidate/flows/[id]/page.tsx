@@ -71,7 +71,9 @@ export default function FlowWorkspacePage() {
   const [stepAnswers, setStepAnswers] = useState<Record<string, string>>({});
   const [stepReasonings, setStepReasonings] = useState<Record<string, string>>({});
   const [stepSubmitted, setStepSubmitted] = useState<Record<string, boolean>>({});
-  const [stepQuizFeedback, setStepQuizFeedback] = useState<Record<string, { ok: boolean; msg: string }>>({});
+  const [stepQuizFeedback, setStepQuizFeedback] = useState<
+    Record<string, { ok: boolean; pct: number; msg: string }>
+  >({});
 
   // Placement check state ("I Already Know Stuff" — Intermediate to Hard)
   const [placementAnswers, setPlacementAnswers] = useState<Record<string, string>>({});
@@ -273,7 +275,8 @@ export default function FlowWorkspacePage() {
         ...p,
         [stepId]: {
           ok: false,
-          msg: `Scored ${pct}% (${correct}/${stepQuestions.length}). Review the green/red explanations above, then click Retry (minimum 60% required).`,
+          pct,
+          msg: `Score: ${pct}% (${correct}/${stepQuestions.length}). Review the green/red explanations above, then retry (minimum 60% required).`,
         },
       }));
       return;
@@ -313,7 +316,8 @@ export default function FlowWorkspacePage() {
       ...p,
       [stepId]: {
         ok: true,
-        msg: `Module Passed (${pct}% · ${correct}/${stepQuestions.length})! ${
+        pct,
+        msg: `Score: ${pct}% (${correct}/${stepQuestions.length}) — Module Passed! ${
           !alreadyDone ? "+1 Credit awarded. " : ""
         }Review your answers above or continue to the next module.`,
       },
@@ -452,9 +456,20 @@ export default function FlowWorkspacePage() {
                 {flow.title} — Placement Check ({placementQuestions.length} Questions)
               </h2>
               <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-                Select the best answer and write your query/reasoning below each question. After submitting, every question is flagged green or red with full explanations.
+                Select the best answer and write why it is correct below each question. After Final Submit, your percentage and green/red explanations appear.
               </p>
             </div>
+            {placementSubmitted && placementSummary && (
+              <span
+                className={`rounded-full px-3 py-1 font-mono text-[12px] font-semibold ${
+                  placementSummary.pct >= 50
+                    ? "bg-[#27A644]/15 text-[#27A644]"
+                    : "bg-[#F0BF00]/15 text-[#F0BF00]"
+                }`}
+              >
+                Score: {placementSummary.pct}% ({placementSummary.correct}/{placementSummary.total})
+              </span>
+            )}
           </div>
 
           <form onSubmit={submitPlacementCheck} className="mt-5 space-y-4">
@@ -504,7 +519,7 @@ export default function FlowWorkspacePage() {
                 type="submit"
                 className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)]"
               >
-                Submit &amp; Evaluate Placement Check
+                Final Submit
               </button>
             )}
           </form>
@@ -647,13 +662,26 @@ export default function FlowWorkspacePage() {
                 {/* Module MCQ Test (50-question non-repeating mixed-difficulty pool + reasoning + green/red review) */}
                 {activeStepQuestions.length > 0 ? (
                   <div className="space-y-4 border-t border-[var(--border)] pt-4">
-                    <div>
-                      <h3 className="text-[14px] font-semibold">
-                        Module {activeStep.step_order} Critical-Thinking Check ({activeStepQuestions.length} Questions · +1 Credit)
-                      </h3>
-                      <p className="text-[12px] text-[var(--text-muted)]">
-                        Mixed Easy, Medium, and Hard questions (no repeats across modules). Pick an option, explain your reasoning, and submit to see green/red flags and explanations. Need ≥ 60% to unlock the next module.
-                      </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-[14px] font-semibold">
+                          Module {activeStep.step_order} Critical-Thinking Check ({activeStepQuestions.length} Questions · +1 Credit)
+                        </h3>
+                        <p className="text-[12px] text-[var(--text-muted)]">
+                          Mixed Easy, Medium, and Hard questions (no repeats). Explain why your option is correct, then click Final Submit. Need ≥ 60% to unlock the next module.
+                        </p>
+                      </div>
+                      {stepQuizFeedback[activeStep.id] && (
+                        <span
+                          className={`rounded-full px-3 py-1 font-mono text-[12px] font-semibold ${
+                            stepQuizFeedback[activeStep.id].ok
+                              ? "bg-[#27A644]/15 text-[#27A644]"
+                              : "bg-[#EB5757]/15 text-[#EB5757]"
+                          }`}
+                        >
+                          Score: {stepQuizFeedback[activeStep.id].pct}%
+                        </span>
+                      )}
                     </div>
 
                     {activeStepQuestions.map((sq, qIdx) => (
@@ -692,7 +720,7 @@ export default function FlowWorkspacePage() {
                           onClick={() => submitModuleQuiz(activeStep.id, activeStepQuestions)}
                           className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[12px] font-medium text-[var(--btn-primary-fg)]"
                         >
-                          Submit Module {activeStep.step_order} Check
+                          Final Submit Module {activeStep.step_order}
                         </button>
                       ) : (
                         <>
