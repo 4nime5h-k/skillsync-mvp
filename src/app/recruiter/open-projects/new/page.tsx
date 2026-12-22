@@ -20,6 +20,13 @@ export default function RecruiterNewOpenProjectPage() {
     "1. Clone starter or initialize Next.js + TypeScript\n2. Build core feature & automated tests\n3. Deploy live on Vercel & submit GitHub + Live URL"
   );
   const [tags, setTags] = useState<string[]>([]);
+  const [hiddenTags, setHiddenTags] = useState<string[]>([]);
+  const [isHackathon, setIsHackathon] = useState(true);
+  const [hireReward, setHireReward] = useState("Top 50 Filtered -> 20 Shortlisted -> 5 Interviews -> 1 Hire");
+  const [shortlistLimit, setShortlistLimit] = useState(50);
+  const [templateText, setTemplateText] = useState(
+    "Architecture & Tech Choices\nCore Edge Cases Handled\nPerformance / Security Proof\nWhat You Would Improve Next"
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,9 +62,18 @@ export default function RecruiterNewOpenProjectPage() {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const submissionTemplate = templateText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
     const { error: insErr } = await supabase.from("open_projects").insert({
       author_id: user.id,
       is_recruiter_designed: true,
+      is_hackathon: isHackathon,
+      hire_reward: hireReward.trim(),
+      shortlist_limit: Number(shortlistLimit) || 50,
+      submission_template: submissionTemplate,
       slug: cleanSlug,
       title: title.trim(),
       track,
@@ -67,6 +83,7 @@ export default function RecruiterNewOpenProjectPage() {
       resource_url: resourceUrl.trim() || null,
       build_guide: buildGuide,
       tags,
+      hidden_tags: hiddenTags.slice(0, 15),
     });
 
     if (insErr) {
@@ -214,6 +231,73 @@ export default function RecruiterNewOpenProjectPage() {
               onChange={(e) => setBuildGuideText(e.target.value)}
               className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-[12px]"
             />
+          </div>
+
+          <div className="rounded-[10px] border border-[#F59E0B]/35 bg-[#F59E0B]/5 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#F59E0B]">
+                <input
+                  type="checkbox"
+                  checked={isHackathon}
+                  onChange={(e) => setIsHackathon(e.target.checked)}
+                  className="accent-[#F59E0B]"
+                />
+                Hackathon Hiring Challenge (Reward = Job / Interview Pipeline)
+              </label>
+              <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                Hidden Tags: {hiddenTags.length}/15
+              </span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+                  Hiring Outcome / Reward
+                </label>
+                <input
+                  type="text"
+                  value={hireReward}
+                  onChange={(e) => setHireReward(e.target.value)}
+                  className="h-8 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[12px] outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+                  Top-N Algorithmic Shortlist Cap
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  max={500}
+                  value={shortlistLimit}
+                  onChange={(e) => setShortlistLimit(Math.max(1, Number(e.target.value) || 50))}
+                  className="h-8 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 font-mono text-[12px] outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+                Custom Submission Template Prompts (one section per line)
+              </label>
+              <textarea
+                rows={3}
+                value={templateText}
+                onChange={(e) => setTemplateText(e.target.value)}
+                className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-2.5 font-mono text-[11px] outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-[#F59E0B]">
+                Blind Hidden Evaluation Tags (Max 15 · Invisible to Candidates)
+              </label>
+              <TagPicker
+                selected={hiddenTags}
+                onChange={(next) => setHiddenTags(next.slice(0, 15))}
+                placeholder="Hidden tags scored blindly against candidate submissions..."
+              />
+            </div>
           </div>
 
           <div>

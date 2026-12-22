@@ -130,21 +130,29 @@ export default function RecruiterOpenProjectsPage() {
               key={p.id}
               project={p}
               footer={
-                <div className="flex w-full items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(p)}
-                    className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                  <Link
+                    href={`/recruiter/open-projects/${p.id}`}
+                    className="inline-flex h-7 items-center gap-1 rounded-[6px] bg-[#F59E0B] px-2.5 text-[11px] font-semibold text-black hover:opacity-90"
                   >
-                    <Edit3 className="h-3 w-3" /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(p.id)}
-                    className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#EF4444]/30 px-2.5 text-[12px] text-[#EF4444] hover:bg-[#EF4444]/10"
-                  >
-                    <Trash2 className="h-3 w-3" /> Delete
-                  </button>
+                    Hiring Funnel →
+                  </Link>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(p)}
+                      className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border)] px-2.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                    >
+                      <Edit3 className="h-3 w-3" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(p.id)}
+                      className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-[#EF4444]/30 px-2.5 text-[12px] text-[#EF4444] hover:bg-[#EF4444]/10"
+                    >
+                      <Trash2 className="h-3 w-3" /> Delete
+                    </button>
+                  </div>
                 </div>
               }
             />

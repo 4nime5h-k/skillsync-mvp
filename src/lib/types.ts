@@ -86,13 +86,18 @@ export interface OpenProject {
   author_id?: string | null;
   is_expert_designed?: boolean;
   is_recruiter_designed?: boolean;
+  is_hackathon?: boolean;
+  hire_reward?: string;
+  shortlist_limit?: number;
   title: string;
   slug: string;
   track: string;
   level: "basic" | "advanced" | SkillLevel;
   description: string;
   build_guide?: string[];
+  submission_template?: string[];
   tags: string[];
+  hidden_tags?: string[];
   credits_reward: number;
   resource_url: string;
 }

@@ -27,6 +27,7 @@ export default function OpenProjectsPage() {
   const [subUrl, setSubUrl] = useState("");
   const [explanation, setExplanation] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [templateAnswers, setTemplateAnswers] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
@@ -41,7 +42,12 @@ export default function OpenProjectsPage() {
     } = await supabase.auth.getUser();
 
     const [{ data: projs }, { data: subs }, { data: prof }] = await Promise.all([
-      supabase.from("open_projects").select("*").order("title"),
+      supabase
+        .from("open_projects")
+        .select(
+          "id, author_id, is_expert_designed, is_recruiter_designed, is_hackathon, hire_reward, shortlist_limit, title, slug, track, level, description, build_guide, submission_template, tags, credits_reward, resource_url"
+        )
+        .order("title"),
       user
         ? supabase.from("open_project_submissions").select("*").eq("user_id", user.id)
         : Promise.resolve({ data: [] }),
@@ -68,7 +74,8 @@ export default function OpenProjectsPage() {
     setSelectedProject(p);
     setSubUrl(existing?.submission_url || "");
     setExplanation(existing?.explanation || "");
-    setTags(p.tags || []);
+    setTags((p.tags || []).slice(0, 10));
+    setTemplateAnswers({});
     setFeedback(null);
   };
 
@@ -84,13 +91,44 @@ export default function OpenProjectsPage() {
     } = await supabase.auth.getUser();
     if (!user) return;
 
+    // Blind algorithmic scoring against recruiter hidden tags & project output
+    let matchScore = 0;
+    let matchedTokens: string[] = [];
+    try {
+      const scoreRes = await fetch("/api/score-submission", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "open_project",
+          targetId: selectedProject.id,
+          candidateTags: tags.slice(0, 10),
+          explanation: explanation.trim(),
+          templateAnswers,
+        }),
+      });
+      if (scoreRes.ok) {
+        const parsed = (await scoreRes.json()) as {
+          matchScore?: number;
+          matchedTokens?: string[];
+        };
+        matchScore = parsed.matchScore || 0;
+        matchedTokens = parsed.matchedTokens || [];
+      }
+    } catch {
+      // Fallback to 0 if offline
+    }
+
     const { error } = await supabase.from("open_project_submissions").upsert(
       {
         user_id: user.id,
         project_id: selectedProject.id,
         submission_url: subUrl.trim(),
         explanation: explanation.trim(),
-        tags,
+        tags: tags.slice(0, 10),
+        template_answers: templateAnswers,
+        match_score: matchScore,
+        matched_tokens: matchedTokens,
+        recruiter_stage: "filtered",
         status: "in_review",
         credits_awarded: 0,
       },
@@ -299,6 +337,13 @@ export default function OpenProjectsPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              {selectedProject.is_hackathon && (
+                <div className="rounded-[8px] border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3 text-[12px] text-[#F59E0B]">
+                  <strong>Recruiter Hiring Challenge</strong>
+                  {selectedProject.hire_reward ? ` · ${selectedProject.hire_reward}` : ""}
+                </div>
+              )}
+
               <p className="text-[13px] text-[var(--text-muted)]">{selectedProject.description}</p>
 
               {/* Expected Build Flow */}
@@ -350,9 +395,39 @@ export default function OpenProjectsPage() {
                 </div>
               </div>
 
+              {/* Custom Submission Template Fields (if provided) */}
+              {selectedProject.submission_template &&
+                selectedProject.submission_template.length > 0 && (
+                  <div className="space-y-3 rounded-[10px] border border-[var(--border)] bg-[var(--bg)] p-4">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                      Required Submission Template
+                    </p>
+                    {selectedProject.submission_template.map((promptLabel) => (
+                      <div key={promptLabel}>
+                        <label className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]">
+                          {promptLabel}
+                        </label>
+                        <textarea
+                          rows={2}
+                          required
+                          value={templateAnswers[promptLabel] || ""}
+                          onChange={(e) =>
+                            setTemplateAnswers((prev) => ({
+                              ...prev,
+                              [promptLabel]: e.target.value,
+                            }))
+                          }
+                          placeholder={`Explain ${promptLabel.toLowerCase()}...`}
+                          className="w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-2 text-[12px] outline-none"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
               <div>
                 <label className="mb-1 block text-[12px] font-medium">
-                  What did you build &amp; how does it work?
+                  Overall Summary &amp; Architecture Notes
                 </label>
                 <textarea
                   rows={4}
@@ -365,8 +440,16 @@ export default function OpenProjectsPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-[12px] font-medium">Skills Used</label>
-                <TagPicker selected={tags} onChange={setTags} />
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-[12px] font-medium">Skills Used (Max 10)</label>
+                  <span className="font-mono text-[10px] text-[var(--text-faint)]">
+                    {tags.length}/10
+                  </span>
+                </div>
+                <TagPicker
+                  selected={tags}
+                  onChange={(next) => setTags(next.slice(0, 10))}
+                />
               </div>
 
               {feedback && (

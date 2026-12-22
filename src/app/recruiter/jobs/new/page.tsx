@@ -18,6 +18,9 @@ export default function RecruiterNewJobPage() {
   const [description, setDescription] = useState("");
   const [requiredBadges, setRequiredBadges] = useState<string[]>([]);
   const [requiredTags, setRequiredTags] = useState<string[]>([]);
+  const [hiddenTags, setHiddenTags] = useState<string[]>([]);
+  const [shortlistLimit, setShortlistLimit] = useState(50);
+  const [applyUrl, setApplyUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,6 +81,9 @@ export default function RecruiterNewJobPage() {
       description: description.trim(),
       required_badges: requiredBadges,
       required_tags: requiredTags,
+      hidden_tags: hiddenTags.slice(0, 15),
+      shortlist_limit: Number(shortlistLimit) || 50,
+      apply_url: applyUrl.trim(),
       status: "open",
     });
 
@@ -258,6 +264,53 @@ export default function RecruiterNewJobPage() {
               Skill Tags (supports VS Code autocomplete & custom tags)
             </label>
             <TagPicker selected={requiredTags} onChange={setRequiredTags} />
+          </div>
+
+          <div className="rounded-[10px] border border-[#F59E0B]/35 bg-[#F59E0B]/5 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-[12px] font-semibold text-[#F59E0B]">
+                Blind Hidden Evaluation Tags (Max 15 · Invisible to Candidates)
+              </label>
+              <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                {hiddenTags.length}/15
+              </span>
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Candidates cannot see these tags. When they apply with up to 10 tags + their explanation, our algorithm scores their blind match against these hidden tags.
+            </p>
+            <TagPicker
+              selected={hiddenTags}
+              onChange={(next) => setHiddenTags(next.slice(0, 15))}
+              placeholder="e.g. Figma, FigJam, Dribbble, UI8..."
+            />
+
+            <div className="grid gap-3 pt-1 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+                  Top-N Algorithmic Shortlist Cap
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  max={500}
+                  value={shortlistLimit}
+                  onChange={(e) => setShortlistLimit(Math.max(1, Number(e.target.value) || 50))}
+                  className="h-8 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 font-mono text-[12px] outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+                  External Reference / Career URL (Optional)
+                </label>
+                <input
+                  type="url"
+                  value={applyUrl}
+                  onChange={(e) => setApplyUrl(e.target.value)}
+                  placeholder="https://company.com/careers/role"
+                  className="h-8 w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2.5 font-mono text-[12px] outline-none"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end pt-2">

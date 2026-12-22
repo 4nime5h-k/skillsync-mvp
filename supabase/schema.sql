@@ -155,6 +155,11 @@ create table if not exists public.open_projects (
   description text not null,
   build_guide text[] not null default '{}',
   tags text[] not null default '{}',
+  hidden_tags text[] not null default '{}',
+  submission_template text[] not null default '{}',
+  is_hackathon boolean not null default false,
+  hire_reward text not null default '',
+  shortlist_limit integer not null default 50,
   credits_reward integer not null default 50,
   resource_url text not null default ''
 );
@@ -166,6 +171,10 @@ create table if not exists public.open_project_submissions (
   submission_url text not null,
   explanation text not null,
   tags text[] not null default '{}',
+  match_score integer not null default 0,
+  matched_tokens text[] not null default '{}',
+  template_answers jsonb not null default '{}'::jsonb,
+  recruiter_stage text not null default 'filtered' check (recruiter_stage in ('filtered', 'shortlisted', 'interview', 'hired', 'rejected')),
   credits_awarded integer not null default 0,
   created_at timestamptz not null default now(),
   unique (user_id, project_id)
@@ -226,6 +235,9 @@ create table if not exists public.jobs (
   description text not null,
   required_badges text[] not null default '{}',
   required_tags text[] not null default '{}',
+  hidden_tags text[] not null default '{}',
+  shortlist_limit integer not null default 50,
+  apply_url text not null default '',
   status text not null default 'open' check (status in ('open', 'closed')),
   created_at timestamptz not null default now()
 );

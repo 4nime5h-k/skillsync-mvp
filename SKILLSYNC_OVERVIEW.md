@@ -1,109 +1,134 @@
-# SkillSync — Platform Overview & End-to-End Flow
+# SkillSync — Complete Architecture, Flowcharts & Features
 
-**SkillSync** is a three-portal skill verification and hiring platform connecting **Candidates**, **Expert Validators**, and **Recruiters**.  
-Instead of unverified resumes, candidates prove skills through adaptive learning, critical-thinking exams, and real projects reviewed by human experts—unlocking badge-gated jobs.
+**SkillSync** is a three-portal skill verification and hiring platform uniting **Candidates**, **Expert Validators**, and **Recruiters** in a closed-loop merit system.
 
 ---
 
-## 1. End-to-End Connection Between All 3 Portals
+## 1. Master 3-Portal Architecture (End-to-End Loop)
 
 ```mermaid
 flowchart LR
-    C["Candidate Portal<br/>Learn, Test & Build"] -->|"1. Submits Project<br/>(80% Exam + 50% Tag Gate)"| V["Expert Validator Portal<br/>Review & Verify"]
-    V -->|"2. Approves & Issues<br/>Verified Badge + Cert"| C
-    V -->|"3. Optional: Refer<br/>Top Candidate"| R["Recruiter Portal<br/>Badge-Gated Hiring"]
-    C -->|"4. Applies to<br/>Unlocked Jobs"| R
-    R -->|"5. Marks Hired &<br/>Rates Validator Trust"| V
+    C["Candidate Portal: Screen, Learn, Test and Build"] -->|"1. Passes 80% Exam + 4-Check Filter"| V["Expert Validator Portal: Full-Page Review"]
+    V -->|"2. Approves -> Issues Badge + Certificate"| C
+    V -->|"3. Authors Flows and Open Projects"| C
+    R["Recruiter Portal: Badge-Gated Jobs and Kanban"] -->|"4. Posts Open Jobs and Challenges"| C
+    C -->|"5. Eligible Candidate Applies with Proof"| R
+    R -->|"6. Marks Hired and Rates Validator Trust"| V
 ```
 
 ---
 
-## 2. Phase-Wise System Working
+## 2. Detailed Phase-by-Phase Flowcharts & Processes
 
-### Phase 1 — Candidate Onboarding & Diagnostic Screening
-1. **Domain Selection:** Candidate picks their target track (e.g., Frontend, Backend, Cybersecurity, UI/UX, AI/Data, DevOps).
-2. **25-Question Screening:** Tests foundations, practical workflows, and advanced edge cases.
-3. **Live Prerequisite Roadmap:** Generates a stepped flowchart showing **Passed**, **Start Here (Weak Spot)**, and **Next Up** flows.
+### Phase A — Account Routing, Domain Selection & Mixed 25-Q Screening (Steps 1–4)
 
 ```mermaid
 flowchart TD
-    A["Sign Up / Log In"] --> B["Select Target Domain"]
-    B --> C["25-Question Diagnostic Screening"]
-    C --> D["Live Prerequisite Roadmap"]
-    D -->|"Weak Spot Highlighted"| E["Enroll in Flow (Max 6 Active)"]
+    S1["Step 1: Supabase Auth Login -> Role Guard (Candidate / Expert / Recruiter)"] --> S2["Step 2: Candidate Selects Primary Domain (target_track)"]
+    S2 --> S3["Step 3: 25-Q Mixed Diagnostic (Easy + Medium + Hard Shuffled)"]
+    S3 --> S4["Answer + Write Why Option Is Correct + Submit Answer"]
+    S4 --> S5["Final Submit -> Score % + Green/Red Explanations"]
+    S5 --> S6["Builds Live Prerequisite Roadmap (Passed / Start Here / Next Up)"]
+    S6 --> S7["Enroll in Flow (Max 6 Active Slots)"]
+    S7 --> S8{"Choose Entry Path"}
+    S8 -->|"Beginner"| S9["Start Fresh: Module 1 Sequential"]
+    S8 -->|"Experienced"| S10["I Already Know Stuff: Med/Hard Check (>=50% Skips 2, >=80% Skips 3)"]
 ```
+
+**Process Summary:**
+- New candidates have `target_track = null` until they pick a domain.
+- All 25 screening questions and their 4 options are randomly mixed so candidates cannot predict `A` or easy-to-hard ordering.
+- After **Final Submit**, the system saves sub-skill scores and builds a live prerequisite roadmap.
 
 ---
 
-### Phase 2 — Candidate Learning, Exams & Project Gate
-Inside any Flow, the candidate chooses how to start:
-- **Start Fresh:** Step-by-step modules with curated free resources + mixed Easy/Medium/Hard module checks (from a 50-question non-repeating pool with reasoning boxes and green/red post-submit explanations).
-- **I Already Know Stuff:** Intermediate-to-Hard placement check to skip mastered basics.
-
-Before a project reaches an Expert Validator, it must pass **two automated quality gates** (filtering out beginner spam):
-1. **80% Timed Final Gate:** Shuffled critical-thinking exam (max 30 questions) unlocking the bullet-point Capstone Project brief.
-2. **50%+ Canonical Tag & URL Filter:** Valid link (`GitHub` / `Figma` / `Live URL`), written explanation, and ≥50% tag match.
+### Phase B — Module Progression, 80% Timed Exam & 4-Check Gate (Steps 5–7)
 
 ```mermaid
 flowchart TD
-    E["Open Flow Workspace"] --> F{"Choose Path"}
-    F -->|"Beginner"| G["Start Fresh: Modules + Checks"]
-    F -->|"Experienced"| H["I Already Know Stuff: Med/Hard Check"]
-    G --> I["80% Timed Final Exam"]
-    H --> I
-    I -->|"Score >= 80%"| J["Detailed Bullet-Point Capstone Brief"]
-    I -->|"Score < 80%"| K["Green/Red Review -> Retry Shuffled"]
-    J --> L["Submit Project + Tags + Explanation"]
-    L -->|"Passes 50% Tag Gate"| M["Enters Validator Queue"]
+    M1["50-Q Non-Repeating Pool (20 Easy, 20 Medium, 10 Hard)"] --> M2["Module Check: Reason Box + Submit Answer + Final Submit"]
+    M2 -->|"Score < 60%"| M3["Green/Red Review -> Retry Module"]
+    M2 -->|"Score >= 60%"| M4["Writes step_progress + Awards +1 Credit -> Next Module"]
+    M4 --> M5["All Modules Done -> Auto-Hides List, Shows Give Final Exam"]
+    M5 --> M6["80% Timed Final Exam (Max 30 Shuffled Qs)"]
+    M6 -->|"Timeout 00:00 or < 80%"| M7["Locked / Green-Red Review -> Fresh Re-Shuffle"]
+    M6 -->|"Score >= 80%"| M8["Awards +25 Credits + Unlocks Bullet-Point Project Brief"]
+    M8 --> M9["Submit Project: 4-Check Automated Spam Filter"]
+    M9 -->|"Check 1: 80% Exam Passed"| G1["Pass"]
+    M9 -->|"Check 2: Strict URL (GitHub/Figma/Live)"| G2["Pass"]
+    M9 -->|"Check 3: Explanation > 50 Chars"| G3["Pass"]
+    M9 -->|"Check 4: Canonical Tag Match >= 50%"| G4["Pass"]
+    G1 & G2 & G3 & G4 --> M10["Saved as in_review (0 Badge Credits Yet) -> Verification in Progress"]
 ```
+
+**Process Summary:**
+- **Homepage 5-Stop Health Bar:** Tracks `Modules -> Final Exam -> Project -> Verified -> Badge`, displaying only the current action (e.g., `Give Final Exam`, `Submit Project`, or `Project in Verification`) while minimizing/auto-hiding finished modules.
+- **Zero-Spam Gate:** Wrong link types (e.g., Figma link for a GitHub flow), short explanations (`<= 50` chars), or `< 50%` tag matches are blocked before reaching Validators.
+- **Post-Submit Lock:** Once submitted, the empty form hides and shows **Project Submitted · Verification in Progress** with a **Start Another Flow** shortcut.
 
 ---
 
-### Phase 3 — Expert Validator Portal (Quality & Trust Engine)
-Validators never see unvetted beginners—only finalists who cleared both gates.
-- **Review Queue:** Sorted by `match_score` descending. Opens a side drawer with submission link, candidate explanation, and tags.
-- **3 Review Actions:**
-  - **Approve:** Issues a **Verified Badge** + **printable Certificate**, awards Credits, updates the candidate's live roadmap, and unlocks badge-gated jobs.
-  - **Request Changes / Reject:** Sends actionable feedback + bell notification so the candidate can revise and resubmit.
-- **★ Refer to Recruiter:** Optional 1-click endorsement attaching a referral note to a specific open job, pinning the candidate to the top of the Recruiter's pipeline.
-- **Flow & Open Project Builder:** Validators (and Recruiters) can publish custom Flows (with steps, MCQs, and free/paid tiers) and standalone Open Projects.
+### Phase C — Expert Validator Review & Credential Issuance (Steps 8–9)
 
 ```mermaid
 flowchart TD
-    M["Filtered Submission (in_review)"] --> N["Validator Inspects Side Drawer"]
-    N --> O{"Decision"}
-    O -->|"Approve"| P["Issues Verified Badge + PDF Cert + Credits"]
-    O -->|"Changes / Reject"| Q["Notifies Candidate with Feedback"]
-    P --> R{"Top Talent?"}
-    R -->|"Yes"| S["Refer to Recruiter (Pins to Top)"]
+    V1["Validator Queue (/expert/reviews) Sorted by match_score DESC"] --> V2["Click Card -> Opens Full-Page Review in New Tab (/expert/reviews/id)"]
+    V2 --> V3["Inspects Live URL, Explanation, Tags & Public Profile (No Referral Clutter)"]
+    V3 --> V4{"Validator Decision"}
+    V4 -->|"Approve"| V5["Updates submissions = approved + enrollments = completed"]
+    V5 --> V6["Issues Verified Badge + Printable Verified Certificate + QR"]
+    V6 --> V7["Roadmap Marks Completed, Health Bar Hits 100%, Unlocks Jobs"]
+    V4 -->|"Request Changes"| V8["Saves Feedback + Notifies Candidate -> Edit & Resubmit"]
+    V4 -->|"Reject"| V9["Saves Feedback + Notifies Candidate -> No Badge Issued"]
 ```
 
 ---
 
-### Phase 4 — Recruiter Portal (Badge-Gated Hiring)
-Recruiters hire strictly from verified proof—never cold-resume spam.
-- **Badge-Gated Jobs:** Each job defines `required_badges` and `required_tags`. Only candidates holding those verified badges can apply.
-- **Talent Search:** Filter verified candidates by badges, skill tags, or `★ Expert Referred Only`.
-- **6-Stage Kanban Pipeline:** `Applied → Shortlisted → Interview → Offered → Hired / Rejected`. Expert-referred candidates are pinned at the top of each column.
-- **Closed-Loop Validator Trust:** Moving a candidate to **Hired** prompts a 1-click **Validator Trust Rating** (`Yes / Maybe / No`), directly updating the Validator's Trust Score.
-- **Recruiter Privacy:** Recruiter contact details stay strictly hidden from candidates and validators.
+### Phase D — Recruiter Badge-Gated Hiring & Trust Loop (Steps 10–11)
 
 ```mermaid
 flowchart TD
-    T["Create Badge-Gated Job"] --> U["Verified Candidates Apply"]
-    S["Expert Referrals"] --> V["Kanban Pipeline (Referred Pinned Top)"]
-    U --> V
-    V --> W["Applied -> Shortlisted -> Interview -> Offered -> Hired"]
-    W -->|"On Hired"| X["1-Click Validator Trust Rating"]
-    X -->|"Updates Trust Score"| Y["Validator Reputation"]
+    R1["Recruiter Creates Badge-Gated Job (required_badges + required_tags + JD)"] --> R2["Eligible Candidates See Apply Unlocked on /candidate/jobs"]
+    R2 --> R3["Candidate Applies -> Creates applications Row + Notifies Recruiter"]
+    R3 --> R4["6-Stage Kanban Pipeline Sorted by is_referred DESC, match_score DESC"]
+    R4 --> R5["Applied -> Shortlisted -> Interview -> Offered -> Hired / Rejected"]
+    R5 -->|"Every Stage Move"| R6["Live Bell Notification Sent to Candidate"]
+    R5 -->|"Moved to Hired"| R7["1-Click Validator Trust Rating (Yes / Maybe / No)"]
+    R7 --> R8["Updates Trust Score KPI & Feedback Feed on /expert"]
 ```
 
 ---
 
-## 3. Portal Feature Summary (Quick Reference)
+## 3. Core Features & Benefits by Portal
 
-| Portal | Core Purpose | Key Screens |
-| :--- | :--- | :--- |
-| **Candidate** | Diagnose gaps, learn step-by-step, pass exams, build projects, earn badges & credits | Home Roadmap, My Flow, Browse Flows, Flow Workspace & Final Test, Projects, Open Projects, Credits, Credentials (Certificates), Jobs, Profile |
-| **Expert Validator** | Review pre-filtered finalists, issue Verified Badges, refer top talent, author Flows/Projects | Home KPIs & Trust Score, Review Queue, My Flows Builder, Open Projects, Profile |
-| **Recruiter** | Post badge-gated jobs, search verified talent, manage Kanban pipeline, rate validator trust | Overview KPIs, Jobs Creator, Kanban Pipeline, Talent Search, Sponsored Flows, Open Challenges, Profile |
+### Candidate Portal (`/candidate`)
+- **Key Features:**
+  - Mixed 25-question domain diagnostic + live prerequisite roadmap.
+  - 50-question non-repeating critical-thinking pool with `"Why is this option correct?"` reasoning boxes.
+  - Timed 80% Final Exam + detailed bullet-point Capstone Project briefs.
+  - 5-stop Homepage Health Bar (`Modules -> Final Exam -> Project -> Verified -> Badge`) with auto-hiding completed flows.
+  - Printable **Verified Certificates** (with Cert ID, QR code, and 2-year renewal tracking for paid flows).
+  - Rank Score (`(Verified Badges x 100) + Credits + (Streak Days x 15)`), Open Projects, and Public Portfolio (`/u/[username]`).
+- **Benefits:**
+  - Eliminates tutorial hell by diagnosing exact weak spots first.
+  - Proves real-world execution with human-verified proof rather than unverified resume claims.
+
+### Expert Validator Portal (`/expert`)
+- **Key Features:**
+  - Pre-filtered review queue (only candidates who cleared the 80% exam + 4-check spam filter).
+  - Distraction-free full-page review workspace opening in a new tab.
+  - Custom Flow & Open Project builder (highlighted in Magenta for Candidates).
+  - Live **Trust Score KPI** driven by real Recruiter hire outcomes.
+- **Benefits:**
+  - Zero beginner spam—Validators spend time only on serious, qualified builders.
+  - Builds verifiable industry reputation tied directly to hiring success.
+
+### Recruiter Portal (`/recruiter`)
+- **Key Features:**
+  - Badge-gated job creator (`required_badges` + canonical `required_tags` + JD).
+  - Verified Talent Search + 6-stage Kanban pipeline sorted by referrals and `match_score`.
+  - Recruiter-sponsored Flows & Open Challenges (highlighted in Gold).
+  - 1-click Validator Trust Rating on hire + strict Recruiter contact privacy.
+- **Benefits:**
+  - Replaces cold-resume screening with pre-verified, project-backed candidates.
+  - Protects Recruiter inbox/privacy while surfacing the highest-signal talent automatically.

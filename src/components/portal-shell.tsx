@@ -106,6 +106,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ],
   recruiter: [
     { label: "Overview", href: "/recruiter", icon: "overview", section: "Hire" },
+    { label: "JD Matcher", href: "/recruiter/matcher", icon: "reviews", section: "Hire" },
     { label: "Jobs", href: "/recruiter/jobs", icon: "jobs", section: "Hire" },
     { label: "Pipeline", href: "/recruiter/pipeline", icon: "pipeline", section: "Hire" },
     { label: "Talent Search", href: "/recruiter/talent", icon: "search", section: "Hire" },

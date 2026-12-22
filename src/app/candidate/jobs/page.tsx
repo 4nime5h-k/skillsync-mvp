@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { evaluateTagMatch } from "@/lib/matching";
 import { JobCard } from "@/components/job-card";
 import { CollapsibleListSection, CollapsibleTagRow } from "@/components/collapsible-list";
+import { TagPicker } from "@/components/tag-picker";
 
 interface JobRow {
   id: string;
@@ -38,6 +39,10 @@ export default function CandidateJobsPage() {
   const [typeFilter, setTypeFilter] = useState("All");
   const [eligFilter, setEligFilter] = useState<"all" | "unlocked" | "locked">("all");
   const [jdJob, setJdJob] = useState<JobRow | null>(null);
+  const [applyJob, setApplyJob] = useState<JobRow | null>(null);
+  const [applyTags, setApplyTags] = useState<string[]>([]);
+  const [applyNote, setApplyNote] = useState("");
+  const [applying, setApplying] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
@@ -49,7 +54,13 @@ export default function CandidateJobsPage() {
 
     const [{ data: jobsData }, { data: badgesData }, { data: appsData }, { data: subsData }, { data: flowsData }] =
       await Promise.all([
-        supabase.from("jobs").select("*").eq("status", "open").order("created_at"),
+        supabase
+          .from("jobs")
+          .select(
+            "id, recruiter_id, title, company, location, employment_type, salary_range, description, required_badges, required_tags, status, created_at"
+          )
+          .eq("status", "open")
+          .order("created_at"),
         supabase.from("verified_badges").select("badge_name").eq("user_id", user.id),
         supabase.from("applications").select("id, job_id, stage").eq("candidate_id", user.id),
         supabase.from("submissions").select("tags").eq("user_id", user.id).eq("status", "approved"),
@@ -85,14 +96,50 @@ export default function CandidateJobsPage() {
     });
   }, []);
 
-  const apply = async (job: JobRow) => {
+  const openApplyModal = (job: JobRow) => {
+    setApplyJob(job);
+    setApplyTags(candidateTags.slice(0, 10));
+    setApplyNote("");
+  };
+
+  const submitApplication = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!applyJob) return;
+    setApplying(true);
+
     const supabase = createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return;
 
-    const { score } = evaluateTagMatch(candidateTags, job.required_tags || []);
+    const { score: fallbackScore } = evaluateTagMatch(
+      applyTags.slice(0, 10),
+      applyJob.required_tags || []
+    );
+
+    let blindScore = fallbackScore;
+    try {
+      const res = await fetch("/api/score-submission", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "job",
+          targetId: applyJob.id,
+          candidateTags: applyTags.slice(0, 10),
+          explanation: applyNote.trim(),
+        }),
+      });
+      if (res.ok) {
+        const parsed = (await res.json()) as { matchScore?: number };
+        if (typeof parsed.matchScore === "number") {
+          blindScore = parsed.matchScore;
+        }
+      }
+    } catch {
+      // fallbackScore already computed
+    }
+
     const { data: refSub } = await supabase
       .from("submissions")
       .select("is_referred, referral_note, referred_job_id")
@@ -103,27 +150,31 @@ export default function CandidateJobsPage() {
       .maybeSingle();
 
     const matchesReferral = Boolean(
-      refSub?.is_referred && (!refSub.referred_job_id || refSub.referred_job_id === job.id)
+      refSub?.is_referred && (!refSub.referred_job_id || refSub.referred_job_id === applyJob.id)
     );
 
     await supabase.from("applications").insert({
-      job_id: job.id,
+      job_id: applyJob.id,
       candidate_id: user.id,
       stage: "applied",
-      match_score: score,
+      match_score: blindScore,
+      candidate_tags: applyTags.slice(0, 10),
+      cover_note: applyNote.trim(),
       is_referred: matchesReferral,
       referral_note: matchesReferral ? refSub?.referral_note || "" : "",
     });
 
-    if (job.recruiter_id) {
+    if (applyJob.recruiter_id) {
       await supabase.from("notifications").insert({
-        user_id: job.recruiter_id,
-        title: `New Application: ${job.title}`,
-        body: "A badge-verified candidate applied.",
+        user_id: applyJob.recruiter_id,
+        title: `New Application: ${applyJob.title}`,
+        body: `A badge-verified candidate applied (${blindScore}% blind match).`,
         target_url: "/recruiter/pipeline",
       });
     }
 
+    setApplying(false);
+    setApplyJob(null);
     await load();
   };
 
@@ -255,7 +306,7 @@ export default function CandidateJobsPage() {
                       ) : unlocked ? (
                         <button
                           type="button"
-                          onClick={() => apply(job)}
+                          onClick={() => openApplyModal(job)}
                           className="inline-flex h-8 flex-1 items-center justify-center rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[12px] font-medium text-[var(--btn-primary-fg)]"
                         >
                           Apply Now
@@ -285,6 +336,86 @@ export default function CandidateJobsPage() {
           </div>
         )}
       />
+
+      {/* Apply Modal (Max 10 Tags + Fit Pitch, Blind Scored) */}
+      {applyJob && (
+        <div
+          className="fixed inset-0 z-[9990] flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+          onClick={() => setApplyJob(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-[var(--border)] pb-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-[#27A644]">
+                  Badge-Verified Application
+                </p>
+                <h2 className="mt-0.5 text-[17px] font-semibold">
+                  {applyJob.title} · {applyJob.company}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApplyJob(null)}
+                className="rounded-[6px] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={submitApplication} className="mt-4 space-y-4">
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="text-[12px] font-medium">
+                    Your Relevant Skill Tags (Max 10)
+                  </label>
+                  <span className="font-mono text-[10px] text-[var(--text-faint)]">
+                    {applyTags.length}/10
+                  </span>
+                </div>
+                <TagPicker
+                  selected={applyTags}
+                  onChange={(next) => setApplyTags(next.slice(0, 10))}
+                  placeholder="Add up to 10 relevant skills..."
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[12px] font-medium">
+                  Why does your verified work fit this role?
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={applyNote}
+                  onChange={(e) => setApplyNote(e.target.value)}
+                  placeholder="Summarize the projects, tools, and architecture decisions that match this job..."
+                  className="w-full rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[13px] outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setApplyJob(null)}
+                  className="h-9 rounded-[6px] border border-[var(--border)] px-3.5 text-[12px] text-[var(--text-muted)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={applying}
+                  className="h-9 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+                >
+                  {applying ? "Submitting..." : "Submit Application"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Full Job Description (JD) + Connected SkillSync Flows Modal */}
       {jdJob && (
