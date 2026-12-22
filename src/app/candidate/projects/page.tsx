@@ -115,6 +115,8 @@ function ProjectsInner() {
       explanation,
       submittedTags: tags,
       requiredTags: selectedFlow.required_tags || [],
+      expectedLinkType: selectedFlow.submission_link_type,
+      mcqPassed: unlockedForSubmit,
     });
 
     if (!gate.passed) {
@@ -338,6 +340,36 @@ function ProjectsInner() {
           </label>
           <TagPicker selected={tags} onChange={setTags} />
         </div>
+
+        {/* Live Automated Spam-Filter Gate Checklist */}
+        {selectedFlow && (() => {
+          const liveGate = validateSubmissionGate({
+            url,
+            explanation,
+            submittedTags: tags,
+            requiredTags: selectedFlow.required_tags || [],
+            expectedLinkType: selectedFlow.submission_link_type,
+            mcqPassed: unlockedForSubmit,
+          });
+          const expLen = explanation.trim().length;
+          const reqType = (selectedFlow.submission_link_type || "url").toUpperCase();
+          return (
+            <div className="grid gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[11px] sm:grid-cols-2 lg:grid-cols-4">
+              <div className={`flex items-center gap-1.5 font-mono ${liveGate.checks.mcqOk ? "text-[#27A644]" : "text-[#EB5757]"}`}>
+                {liveGate.checks.mcqOk ? "✓" : "✕"} 80% Exam Passed
+              </div>
+              <div className={`flex items-center gap-1.5 font-mono ${liveGate.checks.urlOk ? "text-[#27A644]" : "text-[#F0BF00]"}`}>
+                {liveGate.checks.urlOk ? "✓" : "•"} Valid {reqType} URL
+              </div>
+              <div className={`flex items-center gap-1.5 font-mono ${liveGate.checks.explanationOk ? "text-[#27A644]" : "text-[#F0BF00]"}`}>
+                {liveGate.checks.explanationOk ? "✓" : "•"} Explanation &gt; 50 chars ({expLen}/51)
+              </div>
+              <div className={`flex items-center gap-1.5 font-mono ${liveGate.checks.tagOk ? "text-[#27A644]" : "text-[#F0BF00]"}`}>
+                {liveGate.checks.tagOk ? "✓" : "•"} Tag Match ≥ 50% ({liveGate.matchScore}%)
+              </div>
+            </div>
+          );
+        })()}
 
         {gateErrors.length > 0 && (
           <div className="space-y-1 rounded-[8px] border border-[#EB5757]/30 bg-[#EB5757]/10 p-3 text-[12px] text-[#EB5757]">

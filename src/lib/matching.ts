@@ -33,6 +33,8 @@ export function evaluateTagMatch(
   return { score, matchedTags, missingTags };
 }
 
+export type SubmissionLinkType = "github" | "figma" | "url";
+
 export function isValidHttpUrl(value: string): boolean {
   try {
     const u = new URL(value.trim());
@@ -42,11 +44,77 @@ export function isValidHttpUrl(value: string): boolean {
   }
 }
 
+export function validateSubmissionUrlByType(
+  value: string,
+  expectedType: SubmissionLinkType = "url"
+): { valid: boolean; reason?: string } {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return { valid: false, reason: `Provide a valid ${expectedType.toUpperCase()} link.` };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { valid: false, reason: "Provide a valid https:// URL." };
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return { valid: false, reason: "URL must start with https:// or http://." };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const segments = parsed.pathname.split("/").filter(Boolean);
+
+  if (expectedType === "github") {
+    const isGitHubHost = host === "github.com" || host === "www.github.com";
+    if (!isGitHubHost || segments.length < 2) {
+      return {
+        valid: false,
+        reason:
+          "This flow requires a GitHub repository URL (e.g., https://github.com/username/repository).",
+      };
+    }
+    return { valid: true };
+  }
+
+  if (expectedType === "figma") {
+    const isFigmaHost = host === "figma.com" || host === "www.figma.com";
+    const validFigmaPath =
+      segments.length >= 2 &&
+      ["file", "design", "proto", "board", "community"].includes(segments[0].toLowerCase());
+    if (!isFigmaHost || !validFigmaPath) {
+      return {
+        valid: false,
+        reason:
+          "This flow requires a Figma link (e.g., https://www.figma.com/file/... or /design/...).",
+      };
+    }
+    return { valid: true };
+  }
+
+  // Live deployment URL ('url'): must have a real domain with a dot
+  if (!host.includes(".")) {
+    return {
+      valid: false,
+      reason: "Provide a valid live deployment URL (e.g., https://your-project.vercel.app).",
+    };
+  }
+  return { valid: true };
+}
+
 export interface SubmissionGateResult {
   passed: boolean;
   matchScore: number;
   missingTags: string[];
   reasons: string[];
+  checks: {
+    mcqOk: boolean;
+    urlOk: boolean;
+    explanationOk: boolean;
+    tagOk: boolean;
+  };
 }
 
 export function validateSubmissionGate(params: {
@@ -54,6 +122,8 @@ export function validateSubmissionGate(params: {
   explanation: string;
   submittedTags: string[];
   requiredTags: string[];
+  expectedLinkType?: SubmissionLinkType;
+  mcqPassed?: boolean;
 }): SubmissionGateResult {
   const reasons: string[] = [];
   const { score, missingTags } = evaluateTagMatch(
@@ -61,13 +131,30 @@ export function validateSubmissionGate(params: {
     params.requiredTags
   );
 
-  if (!isValidHttpUrl(params.url)) {
-    reasons.push("Provide a valid http:// or https:// submission link.");
+  const mcqOk = params.mcqPassed !== false;
+  if (!mcqOk) {
+    reasons.push("Pass the mandatory 80% Final Exam before submitting.");
   }
-  if (params.explanation.trim().length < 20) {
-    reasons.push("Write a meaningful explanation (at least 20 characters).");
+
+  const urlCheck = validateSubmissionUrlByType(
+    params.url,
+    params.expectedLinkType || "url"
+  );
+  const urlOk = urlCheck.valid;
+  if (!urlOk && urlCheck.reason) {
+    reasons.push(urlCheck.reason);
   }
-  if (score < 50) {
+
+  const trimmedLen = params.explanation.trim().length;
+  const explanationOk = trimmedLen > 50;
+  if (!explanationOk) {
+    reasons.push(
+      `Write a detailed explanation (more than 50 characters required; currently ${trimmedLen}).`
+    );
+  }
+
+  const tagOk = score >= 50;
+  if (!tagOk) {
     reasons.push(
       `Tag match is ${score}% (minimum 50% required). Missing tags: ${missingTags.join(", ")}.`
     );
@@ -78,5 +165,6 @@ export function validateSubmissionGate(params: {
     matchScore: score,
     missingTags,
     reasons,
+    checks: { mcqOk, urlOk, explanationOk, tagOk },
   };
 }
