@@ -33,6 +33,7 @@ import { TagPicker } from "./tag-picker";
 import { ExpandableText } from "./expandable-text";
 import { getGlobalRankTier, RANK_FORMULA_TOOLTIP } from "@/lib/ranks";
 import { UserAvatar } from "./user-avatar";
+import { useUserProfile } from "./user-profile-provider";
 import { roleHomePath } from "@/lib/types";
 
 interface CommunityRow {
@@ -105,6 +106,7 @@ function timeAgo(iso: string): string {
 
 export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
   const router = useRouter();
+  const { profile: liveProfile } = useUserProfile();
   const [me, setMe] = useState<Profile | null>(null);
   const [communities, setCommunities] = useState<CommunityRow[]>([]);
   const [posts, setPosts] = useState<PostRow[]>([]);
@@ -233,6 +235,38 @@ export function CommunityHub({ currentRole }: { currentRole: UserRole }) {
     setLeaderboard(ranked);
     setLoading(false);
   };
+
+  useEffect(() => {
+    if (!liveProfile) return;
+    queueMicrotask(() => {
+      setMe(liveProfile);
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.author_id === liveProfile.id && p.profiles
+            ? {
+                ...p,
+                profiles: {
+                  ...p.profiles,
+                  full_name: liveProfile.full_name,
+                  avatar_id: liveProfile.avatar_id,
+                },
+              }
+            : p
+        )
+      );
+      setLeaderboard((prev) =>
+        prev.map((entry) =>
+          entry.id === liveProfile.id
+            ? {
+                ...entry,
+                full_name: liveProfile.full_name || liveProfile.username,
+                avatar_id: liveProfile.avatar_id,
+              }
+            : entry
+        )
+      );
+    });
+  }, [liveProfile]);
 
   useEffect(() => {
     queueMicrotask(() => {

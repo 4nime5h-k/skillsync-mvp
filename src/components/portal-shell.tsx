@@ -38,6 +38,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { OnboardingTour } from "./onboarding-tour";
 import { CommandSearchModal } from "./command-search";
 import { UserAvatar } from "./user-avatar";
+import { useUserProfile } from "./user-profile-provider";
 
 type NavIconName =
   | "home"
@@ -132,6 +133,8 @@ export function PortalShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { profile: liveProfile, hydrateProfile, refreshProfile, updateProfile } = useUserProfile();
+  const activeProfile = liveProfile && liveProfile.id === profile.id ? liveProfile : profile;
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
@@ -140,12 +143,19 @@ export function PortalShell({
   const [tourOpen, setTourOpen] = useState(!profile.tour_completed);
   const [searchOpen, setSearchOpen] = useState(false);
   const [earnOpen, setEarnOpen] = useState(false);
-  const [liveCredits, setLiveCredits] = useState<number>(profile.credits ?? 0);
-  const [liveStreak, setLiveStreak] = useState<number>(profile.streak_days ?? 0);
-  const [liveAvatarId, setLiveAvatarId] = useState<string>(profile.avatar_id || "avatar-1");
-  const [liveFullName, setLiveFullName] = useState<string>(profile.full_name || "");
   const notifRef = useRef<HTMLDivElement>(null);
   const earnRef = useRef<HTMLDivElement>(null);
+
+  const liveCredits = activeProfile.credits ?? 0;
+  const liveStreak = activeProfile.streak_days ?? 0;
+
+  useEffect(() => {
+    hydrateProfile(profile);
+  }, [profile, hydrateProfile]);
+
+  useEffect(() => {
+    void refreshProfile();
+  }, [pathname, refreshProfile]);
 
   const navItems = NAV_BY_ROLE[profile.role] || NAV_BY_ROLE.candidate;
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -172,31 +182,6 @@ export function PortalShell({
       window.removeEventListener("focus", fetchNotifs);
     };
   }, [profile.id, pathname]);
-
-  useEffect(() => {
-    const syncStats = () => {
-      const supabase = createClient();
-      supabase
-        .from("profiles")
-        .select("credits, streak_days, avatar_id, full_name")
-        .eq("id", profile.id)
-        .single()
-        .then(({ data }) => {
-          if (data) {
-            if (profile.role === "candidate") {
-              setLiveCredits(data.credits ?? 0);
-              setLiveStreak(data.streak_days ?? 0);
-            }
-            if (data.avatar_id) setLiveAvatarId(data.avatar_id);
-            if (data.full_name !== undefined) setLiveFullName(data.full_name || "");
-          }
-        });
-    };
-
-    syncStats();
-    window.addEventListener("skillsync-profile-updated", syncStats);
-    return () => window.removeEventListener("skillsync-profile-updated", syncStats);
-  }, [profile.id, profile.role, pathname]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -251,18 +236,10 @@ export function PortalShell({
 
   const handleCloseTour = async () => {
     setTourOpen(false);
-    if (!profile.tour_completed) {
-      const supabase = createClient();
-      await supabase.from("profiles").update({ tour_completed: true }).eq("id", profile.id);
+    if (!activeProfile.tour_completed) {
+      await updateProfile({ tour_completed: true });
     }
   };
-
-  const initials = (profile.full_name || profile.username || "U")
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
 
   return (
     <div className="flex min-h-screen w-full overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
@@ -619,9 +596,9 @@ export function PortalShell({
               className="inline-flex rounded-full transition hover:opacity-90"
             >
               <UserAvatar
-                avatarId={liveAvatarId}
-                name={liveFullName}
-                username={profile.username}
+                avatarId={activeProfile.avatar_id}
+                name={activeProfile.full_name}
+                username={activeProfile.username}
                 sizeClass="h-8 w-8"
                 textClass="text-[11px]"
                 borderClass="border border-[var(--border-strong)]"

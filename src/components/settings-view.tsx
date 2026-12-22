@@ -6,65 +6,62 @@ import { Check, HelpCircle, LogOut, Shield, SunMoon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ProfileSettings, roleLabel, UserRole } from "@/lib/types";
 import { ThemeToggle } from "./theme-toggle";
+import { useUserProfile } from "./user-profile-provider";
 
 export function SettingsView() {
   const router = useRouter();
-  const [userId, setUserId] = useState("");
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<UserRole>("candidate");
+  const { profile, loading: profileLoading, updateProfile } = useUserProfile();
   const [settings, setSettings] = useState<ProfileSettings>({
     email_notifications: true,
     public_profile: true,
     show_on_leaderboard: true,
   });
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const load = async () => {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: p } = await supabase
-        .from("profiles")
-        .select("id, email, role, settings_json")
-        .eq("id", user.id)
-        .single();
-      if (p) {
-        setUserId(p.id);
-        setEmail(p.email);
-        setRole(p.role as UserRole);
-        if (p.settings_json) {
-          setSettings({
-            email_notifications: p.settings_json.email_notifications ?? true,
-            public_profile: p.settings_json.public_profile ?? true,
-            show_on_leaderboard: p.settings_json.show_on_leaderboard ?? true,
-          });
-        }
-      }
-      setLoading(false);
-    };
-    queueMicrotask(() => {
-      void load();
-    });
-  }, []);
+    if (profile?.settings_json) {
+      queueMicrotask(() => {
+        setSettings({
+          email_notifications: profile.settings_json?.email_notifications ?? true,
+          public_profile: profile.settings_json?.public_profile ?? true,
+          show_on_leaderboard: profile.settings_json?.show_on_leaderboard ?? true,
+        });
+      });
+    }
+  }, [profile]);
+
+  const email = profile?.email || "";
+  const role: UserRole = (profile?.role as UserRole) || "candidate";
 
   const saveSettings = async (next: ProfileSettings) => {
+    const prev = settings;
     setSettings(next);
     setSaving(true);
     setSavedMsg(null);
-    const supabase = createClient();
-    await supabase.from("profiles").update({ settings_json: next }).eq("id", userId);
+    setErrorMsg(null);
+    const mergedSettings = {
+      ...(profile?.settings_json || {}),
+      ...next,
+    } as ProfileSettings;
+    const { error } = await updateProfile({ settings_json: mergedSettings });
     setSaving(false);
+    if (error) {
+      setSettings(prev);
+      setErrorMsg(`Failed to save settings: ${error}`);
+      return;
+    }
     setSavedMsg("Settings saved.");
   };
 
   const replayTour = async () => {
-    const supabase = createClient();
-    await supabase.from("profiles").update({ tour_completed: false }).eq("id", userId);
+    setErrorMsg(null);
+    const { error } = await updateProfile({ tour_completed: false });
+    if (error) {
+      setErrorMsg(`Failed to reset tour: ${error}`);
+      return;
+    }
     router.refresh();
     setSavedMsg("Onboarding tour reset — reload or navigate to see it.");
   };
@@ -76,7 +73,7 @@ export function SettingsView() {
     router.refresh();
   };
 
-  if (loading) {
+  if (profileLoading && !profile) {
     return <p className="text-[13px] text-[var(--text-muted)]">Loading settings...</p>;
   }
 
@@ -145,6 +142,9 @@ export function SettingsView() {
           </label>
         ))}
 
+        {errorMsg && (
+          <p className="text-[12px] text-[#EB5757]">{errorMsg}</p>
+        )}
         {savedMsg && (
           <p className="inline-flex items-center gap-1.5 text-[12px] text-[#27A644]">
             <Check className="h-3.5 w-3.5" /> {savedMsg}

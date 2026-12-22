@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { UserProfileProvider } from "@/components/user-profile-provider";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -35,7 +36,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <UserProfileProvider>{children}</UserProfileProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

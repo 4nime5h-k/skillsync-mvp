@@ -23,16 +23,9 @@ import { createClient } from "@/lib/supabase/client";
 import { Flow, OpenProject, Profile, UserRole } from "@/lib/types";
 import type { JobCardData } from "@/components/job-card";
 import { TagPicker } from "./tag-picker";
-import { UserAvatar } from "./user-avatar";
+import { AVATAR_COLORS, UserAvatar } from "./user-avatar";
 import { ImageCropModal } from "./image-crop-modal";
-
-const AVATAR_STYLES: Record<string, string> = {
-  "avatar-1": "bg-[#5E6AD2] text-white",
-  "avatar-2": "bg-[#27A644] text-white",
-  "avatar-3": "bg-[#F59E0B] text-[#08090A]",
-  "avatar-4": "bg-[#38BDF8] text-[#08090A]",
-  "avatar-5": "bg-[#D946EF] text-white",
-};
+import { useUserProfile } from "./user-profile-provider";
 
 interface ExpertStats {
   reviewsCompleted: number;
@@ -54,11 +47,14 @@ interface RecruiterStats {
 }
 
 export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" | "recruiter"> }) {
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const { profile: liveProfile, updateProfile } = useUserProfile();
+  const [localProfile, setLocalProfile] = useState<Profile | null>(null);
+  const profile = liveProfile && localProfile && liveProfile.id === localProfile.id ? liveProfile : localProfile;
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [expertStats, setExpertStats] = useState<ExpertStats | null>(null);
   const [recruiterStats, setRecruiterStats] = useState<RecruiterStats | null>(null);
 
@@ -90,7 +86,7 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
     const { data } = await supabase.from("profiles").select("*").eq("id", user.id).single();
     const p = data as Profile | null;
     if (p) {
-      setProfile(p);
+      setLocalProfile(p);
       setFullName(p.full_name || "");
       setHeadline(p.headline || "");
       setLocation(p.location || "");
@@ -208,37 +204,46 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
     if (!profile) return;
     setSaving(true);
     setSavedMsg(null);
-    const supabase = createClient();
-    await supabase
-      .from("profiles")
-      .update({
-        full_name: fullName.trim(),
-        headline: headline.trim(),
-        location: location.trim(),
-        company_name: companyName.trim(),
-        banner_url: bannerUrl.trim(),
-        bio: bio.trim(),
-        avatar_id: avatarId,
-        proof_url: proofUrl.trim(),
-        linkedin_url: linkedinUrl.trim(),
-        website_url: websiteUrl.trim(),
-        domain_tags: domainTags,
-        settings_json: {
-          ...(profile.settings_json || {}),
-          industry: industry.trim(),
-          company_size: companySize.trim(),
-          founded_year: foundedYear.trim(),
-          hiring_focus: hiringFocus.trim(),
-        },
-      })
-      .eq("id", profile.id);
+    setErrorMsg(null);
+
+    const { error, data: updated } = await updateProfile({
+      full_name: fullName.trim(),
+      headline: headline.trim(),
+      location: location.trim(),
+      company_name: companyName.trim(),
+      banner_url: bannerUrl.trim(),
+      bio: bio.trim(),
+      avatar_id: avatarId,
+      proof_url: proofUrl.trim(),
+      linkedin_url: linkedinUrl.trim(),
+      website_url: websiteUrl.trim(),
+      domain_tags: domainTags,
+      settings_json: {
+        ...(profile.settings_json || {
+          email_notifications: true,
+          public_profile: true,
+          show_on_leaderboard: true,
+        }),
+        industry: industry.trim(),
+        company_size: companySize.trim(),
+        founded_year: foundedYear.trim(),
+        hiring_focus: hiringFocus.trim(),
+      } as Profile["settings_json"],
+    });
+
+    if (error) {
+      setSaving(false);
+      setErrorMsg(`Failed to save profile: ${error}`);
+      return;
+    }
+
+    if (updated) {
+      setLocalProfile(updated);
+    }
 
     setSaving(false);
     setEditOpen(false);
     setSavedMsg("Profile saved.");
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("skillsync-profile-updated"));
-    }
     await load();
   };
 
@@ -252,15 +257,13 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
     ? "border-[#D946EF]/40 bg-[#D946EF]/15 text-[#D946EF]"
     : "border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]";
 
-  const initials = (profile.full_name || profile.company_name || profile.username || "U")
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
   return (
     <div className="mx-auto max-w-4xl space-y-5">
+      {errorMsg && (
+        <div className="flex items-center gap-2 rounded-[8px] border border-[#EB5757]/30 bg-[#EB5757]/10 px-4 py-2.5 text-[12px] text-[#EB5757]">
+          <X className="h-3.5 w-3.5" /> {errorMsg}
+        </div>
+      )}
       {savedMsg && (
         <div className="flex items-center gap-2 rounded-[8px] border border-[#27A644]/30 bg-[#27A644]/10 px-4 py-2.5 text-[12px] text-[#27A644]">
           <Check className="h-3.5 w-3.5" /> {savedMsg}
@@ -832,12 +835,12 @@ export function RoleProfileEditor({ role }: { role: Extract<UserRole, "expert" |
                     />
                   </label>
                   <div className="flex gap-1.5">
-                    {Object.keys(AVATAR_STYLES).map((id) => (
+                    {Object.keys(AVATAR_COLORS).map((id) => (
                       <button
                         key={id}
                         type="button"
                         onClick={() => setAvatarId(id)}
-                        className={`h-7 w-7 rounded-full border-2 ${AVATAR_STYLES[id]} ${
+                        className={`h-7 w-7 rounded-full border-2 ${AVATAR_COLORS[id]} ${
                           avatarId === id ? "border-[var(--text)] scale-110" : "border-transparent opacity-70"
                         }`}
                       />

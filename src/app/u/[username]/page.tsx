@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Award, CheckCircle2, Coins, ExternalLink, Flame, Globe, Link2, MapPin } from "lucide-react";
 import { PublicNavbar } from "@/components/public-navbar";
 import { PublicFooter } from "@/components/public-footer";
+import { UserAvatar } from "@/components/user-avatar";
 import { createClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
 import { CustomLinkItem, CustomSectionItem, ExternalCertItem } from "@/lib/types";
 
@@ -86,7 +87,7 @@ export default async function PublicProfilePage({
       <main className="mx-auto w-full max-w-[960px] flex-1 px-4 py-12 sm:px-6">
         <div className="overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface)]">
           <div className="h-32 w-full border-b border-[var(--border)] bg-[var(--surface-elevated)]">
-            {profile.banner_url ? (
+            {profile.banner_url && !profile.banner_url.startsWith("preset:") ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={profile.banner_url}
@@ -94,10 +95,34 @@ export default async function PublicProfilePage({
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="h-full w-full bg-[radial-gradient(circle_at_top_right,rgba(94,106,210,0.22),transparent_60%)]" />
+              <div
+                className="h-full w-full"
+                style={{
+                  background:
+                    profile.banner_url === "preset:cyber"
+                      ? "linear-gradient(135deg, rgba(56,189,248,0.28) 0%, rgba(94,106,210,0.28) 100%)"
+                      : profile.banner_url === "preset:emerald"
+                      ? "linear-gradient(135deg, rgba(39,166,68,0.28) 0%, rgba(16,185,129,0.22) 100%)"
+                      : profile.banner_url === "preset:sunset"
+                      ? "linear-gradient(135deg, rgba(217,70,239,0.28) 0%, rgba(245,158,11,0.24) 100%)"
+                      : "radial-gradient(circle at top right, rgba(94,106,210,0.22), transparent 60%)",
+                }}
+              />
             )}
           </div>
-          <div className="p-6">
+          <div className="px-6 pb-6">
+            <div className="-mt-10 mb-3 flex items-end justify-between">
+              <div className="relative z-10 shadow-sm">
+                <UserAvatar
+                  avatarId={profile.avatar_id}
+                  name={profile.full_name}
+                  username={profile.username}
+                  sizeClass="h-20 w-20"
+                  textClass="text-[22px]"
+                  borderClass="border-4 border-[var(--surface)]"
+                />
+              </div>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-[24px] font-semibold tracking-[-0.015em]">

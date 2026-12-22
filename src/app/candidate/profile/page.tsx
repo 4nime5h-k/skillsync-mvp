@@ -30,16 +30,9 @@ import {
   TRACK_OPTIONS,
 } from "@/lib/types";
 import { TagPicker } from "@/components/tag-picker";
-import { UserAvatar } from "@/components/user-avatar";
+import { AVATAR_COLORS, UserAvatar } from "@/components/user-avatar";
 import { ImageCropModal } from "@/components/image-crop-modal";
-
-const AVATAR_STYLES: Record<string, string> = {
-  "avatar-1": "bg-[#5E6AD2] text-white",
-  "avatar-2": "bg-[#27A644] text-white",
-  "avatar-3": "bg-[#F0BF00] text-[#08090A]",
-  "avatar-4": "bg-[#38BDF8] text-[#08090A]",
-  "avatar-5": "bg-[#D946EF] text-white",
-};
+import { useUserProfile } from "@/components/user-profile-provider";
 
 interface BadgeRow {
   id: string;
@@ -72,7 +65,9 @@ interface AppRow {
 
 export default function CandidateProfilePage() {
   const router = useRouter();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const { profile: liveProfile, updateProfile, refreshProfile } = useUserProfile();
+  const [localProfile, setLocalProfile] = useState<Profile | null>(null);
+  const profile = liveProfile && localProfile && liveProfile.id === localProfile.id ? liveProfile : localProfile;
   const [badges, setBadges] = useState<BadgeRow[]>([]);
   const [submissions, setSubmissions] = useState<SubRow[]>([]);
   const [openSubs, setOpenSubs] = useState<OpenSubRow[]>([]);
@@ -84,6 +79,7 @@ export default function CandidateProfilePage() {
   const [editOpen, setEditOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Editable fields
   const [fullName, setFullName] = useState("");
@@ -149,7 +145,7 @@ export default function CandidateProfilePage() {
 
     const prof = p as Profile | null;
     if (prof) {
-      setProfile(prof);
+      setLocalProfile(prof);
       setFullName(prof.full_name || "");
       setHeadline(prof.headline || "");
       setLocation(prof.location || "");
@@ -187,28 +183,36 @@ export default function CandidateProfilePage() {
     if (!profile) return;
     setSaving(true);
     setSavedMsg(null);
+    setErrorMsg(null);
+
+    const { error, data: updated } = await updateProfile({
+      full_name: fullName.trim(),
+      headline: headline.trim(),
+      location: location.trim(),
+      banner_url: bannerUrl.trim(),
+      bio: bio.trim(),
+      target_track: targetTrack || null,
+      avatar_id: avatarId,
+      proof_url: proofUrl.trim(),
+      linkedin_url: linkedinUrl.trim(),
+      website_url: websiteUrl.trim(),
+      domain_tags: domainTags,
+      custom_links: customLinks.filter((l) => l.label.trim() && l.url.trim()),
+      external_certs: externalCerts.filter((c) => c.title.trim()),
+      custom_sections: customSections.filter((s) => s.title.trim() && s.content.trim()),
+    });
+
+    if (error) {
+      setSaving(false);
+      setErrorMsg(`Failed to save profile: ${error}`);
+      return;
+    }
+
+    if (updated) {
+      setLocalProfile(updated);
+    }
 
     const supabase = createClient();
-    await supabase
-      .from("profiles")
-      .update({
-        full_name: fullName.trim(),
-        headline: headline.trim(),
-        location: location.trim(),
-        banner_url: bannerUrl.trim(),
-        bio: bio.trim(),
-        target_track: targetTrack || null,
-        avatar_id: avatarId,
-        proof_url: proofUrl.trim(),
-        linkedin_url: linkedinUrl.trim(),
-        website_url: websiteUrl.trim(),
-        domain_tags: domainTags,
-        custom_links: customLinks.filter((l) => l.label.trim() && l.url.trim()),
-        external_certs: externalCerts.filter((c) => c.title.trim()),
-        custom_sections: customSections.filter((s) => s.title.trim() && s.content.trim()),
-      })
-      .eq("id", profile.id);
-
     let msg = "Profile updated.";
     const isProfileComplete =
       Boolean(bio.trim()) &&
@@ -232,6 +236,7 @@ export default function CandidateProfilePage() {
           "profile_complete"
         );
         msg = "Profile completed! +30 Credits awarded.";
+        await refreshProfile();
         router.refresh();
       }
     }
@@ -239,9 +244,6 @@ export default function CandidateProfilePage() {
     setSaving(false);
     setEditOpen(false);
     setSavedMsg(msg);
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("skillsync-profile-updated"));
-    }
     await load();
   };
 
@@ -249,15 +251,13 @@ export default function CandidateProfilePage() {
     return <p className="text-[13px] text-[var(--text-muted)]">Loading LinkedIn-style profile...</p>;
   }
 
-  const initials = (profile.full_name || profile.username || "U")
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
   return (
     <div className="mx-auto max-w-4xl space-y-5">
+      {errorMsg && (
+        <div className="flex items-center gap-2 rounded-[8px] border border-[#EB5757]/30 bg-[#EB5757]/10 px-4 py-2.5 text-[12px] text-[#EB5757]">
+          <X className="h-3.5 w-3.5" /> {errorMsg}
+        </div>
+      )}
       {savedMsg && (
         <div className="flex items-center gap-2 rounded-[8px] border border-[#27A644]/30 bg-[#27A644]/10 px-4 py-2.5 text-[12px] text-[#27A644]">
           <Check className="h-3.5 w-3.5" /> {savedMsg}
@@ -826,12 +826,12 @@ export default function CandidateProfilePage() {
                     />
                   </label>
                   <div className="flex gap-1.5">
-                    {Object.keys(AVATAR_STYLES).map((id) => (
+                    {Object.keys(AVATAR_COLORS).map((id) => (
                       <button
                         key={id}
                         type="button"
                         onClick={() => setAvatarId(id)}
-                        className={`h-7 w-7 rounded-full border-2 ${AVATAR_STYLES[id]} ${
+                        className={`h-7 w-7 rounded-full border-2 ${AVATAR_COLORS[id]} ${
                           avatarId === id ? "border-[var(--text)] scale-110" : "border-transparent opacity-70"
                         }`}
                       />
