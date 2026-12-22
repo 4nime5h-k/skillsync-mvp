@@ -265,7 +265,7 @@ export default function RecruiterJdMatcherPage() {
           <div className="grid grid-cols-2 gap-3 border-t border-[var(--border)] pt-3">
             <div>
               <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)]">
-                <SlidersHorizontal className="h-3 w-3" /> Top-N Cap
+                <SlidersHorizontal className="h-3 w-3" /> Max Candidates Shown
               </label>
               <input
                 type="number"

@@ -129,7 +129,7 @@ export default function RecruiterOpenProjectFunnelPage() {
           <p className="mt-1 font-mono text-[22px] font-semibold">{subs.length}</p>
         </div>
         <div className="rounded-[12px] border border-[#F59E0B]/35 bg-[#F59E0B]/5 p-4">
-          <p className="text-[11px] font-medium text-[#F59E0B]">Top {cap} Algorithmic</p>
+          <p className="text-[11px] font-medium text-[#F59E0B]">Top {cap} Auto-Filtered</p>
           <p className="mt-1 font-mono text-[22px] font-semibold">{topNCandidates.length}</p>
         </div>
         <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">

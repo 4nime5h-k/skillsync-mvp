@@ -287,7 +287,7 @@ export default function RecruiterNewJobPage() {
             <div className="grid gap-3 pt-1 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
-                  Top-N Algorithmic Shortlist Cap
+                  Auto-Filter Limit (e.g., Top 50 of 1,000)
                 </label>
                 <input
                   type="number"
