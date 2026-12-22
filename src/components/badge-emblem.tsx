@@ -250,7 +250,7 @@ function getCertCode(badgeName: string): string {
     .map((w) => w[0])
     .join("")
     .toUpperCase();
-  return acronym.length >= 2 ? `e${acronym}` : "eSSV";
+  return acronym.length >= 2 ? `SS-${acronym}` : "SSV";
 }
 
 function formatOrdinalDate(dateStr?: string): string {
@@ -408,7 +408,7 @@ export function BadgeEmblem({
         </div>
       </button>
 
-      {/* Print-Ready eWPT-Format Certificate Modal */}
+      {/* Print-Ready Certificate Modal */}
       {certOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-[2px] print:static print:bg-white print:p-0"
@@ -417,7 +417,7 @@ export function BadgeEmblem({
           <div className="w-full max-w-4xl space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between print:hidden">
               <span className="font-mono text-[11px] uppercase tracking-wider text-white/80">
-                eWPT-Format Verified Certificate · Landscape Print Ready
+                Verified Certificate · Landscape Print Ready
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -442,7 +442,7 @@ export function BadgeEmblem({
               className="relative overflow-hidden rounded-[8px] border border-[#E5E7EB] bg-white text-[#111827] shadow-2xl print:rounded-none print:border-0 print:shadow-none"
               style={{ aspectRatio: "11 / 8.2" }}
             >
-              {/* Left crimson accent bar (matching eWPT) */}
+              {/* Left crimson accent bar */}
               <div
                 className="absolute left-0 top-[44%] h-16 w-1.5"
                 style={{ backgroundColor: "#DC2626" }}
@@ -473,7 +473,7 @@ export function BadgeEmblem({
                 />
               </svg>
 
-              {/* Top-Right eWPT-style Ribbon Shield Emblem */}
+              {/* Top-Right Ribbon Shield Emblem */}
               <div className="absolute right-8 top-0 z-10 flex flex-col items-center sm:right-14">
                 <div
                   className="h-6 w-10"
@@ -536,7 +536,7 @@ export function BadgeEmblem({
                     {recipientName || "SkillSync Candidate"}
                   </h2>
 
-                  {/* Middle: eWPT-style Acronym + Two-Line Credential Title */}
+                  {/* Middle: Credential Code + Two-Line Credential Title */}
                   <div className="mt-6 flex flex-wrap items-center gap-5 sm:mt-8">
                     <span className="text-[28px] font-extrabold tracking-tight text-[#1E293B] sm:text-[34px]">
                       {shortCode}
