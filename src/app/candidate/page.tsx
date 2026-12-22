@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { RoadmapFlowchart } from "@/components/roadmap-flowchart";
+import { ActiveFlowItem, ActiveFlowTracker } from "@/components/active-flow-tracker";
 import { applyLiveRoadmapStatus } from "@/lib/roadmap";
 import { RoadmapNode } from "@/lib/types";
 
@@ -135,6 +136,42 @@ export default async function CandidateHomePage() {
       };
     })
     .sort((a, b) => b.lastActivityMs - a.lastActivityMs);
+
+  const latestSubmissionByFlow = new Map<string, string>();
+  for (const s of [...(submissions || [])].sort(
+    (a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
+  )) {
+    if (!latestSubmissionByFlow.has(s.flow_id)) {
+      latestSubmissionByFlow.set(s.flow_id, s.status);
+    }
+  }
+
+  const activeFlowItems: ActiveFlowItem[] = allEnrollments.map((enr) => {
+    const stepsForFlow = (allSteps || [])
+      .filter((s) => s.flow_id === enr.flow_id)
+      .sort((a, b) => a.step_order - b.step_order);
+    const doneCount = stepsForFlow.filter((s) => completedStepIds.has(s.id)).length;
+    const nextStep =
+      stepsForFlow.find((s) => !completedStepIds.has(s.id)) || stepsForFlow[0] || null;
+    const flowObj = enr.flows as { title?: string; badge_name?: string } | null;
+    return {
+      flowId: enr.flow_id,
+      title: flowObj?.title || "Flow",
+      badgeName: flowObj?.badge_name || "",
+      doneCount,
+      totalCount: stepsForFlow.length,
+      mcqPassed: Boolean(enr.mcq_passed),
+      submissionStatus: latestSubmissionByFlow.get(enr.flow_id) || null,
+      isVerified: verifiedFlowIds.has(enr.flow_id),
+      nextStepTitle: nextStep?.title || null,
+      steps: stepsForFlow.map((s) => ({
+        id: s.id,
+        step_order: s.step_order,
+        title: s.title,
+        done: completedStepIds.has(s.id),
+      })),
+    };
+  });
 
   const resumeFlow = flowSummaries.find((f) => f.pct < 100) || flowSummaries[0] || null;
 
@@ -270,32 +307,16 @@ export default async function CandidateHomePage() {
         </div>
       </div>
 
-      {/* Selected Active Path Flowchart OR Prerequisite Roadmap */}
-      {resumeFlow && activeFlowNodes.length > 0 ? (
+      {/* Active Flow Health-Bar Tracker OR Prerequisite Roadmap */}
+      {activeFlowItems.length > 0 ? (
         <div className="space-y-4">
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-[15px] font-medium">
-                  Your Selected Path — {resumeFlow.title}
-                </h2>
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  {resumeFlow.learningMode === "placed"
-                    ? "Placed in the middle — past prerequisite revisions are shown below if needed."
-                    : "Starting from the beginning — follow each module in order."}
-                </p>
-              </div>
-              <Link
-                href={`/candidate/flows/${resumeFlow.flowId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[12px] text-[var(--accent)] hover:underline"
-              >
-                Open Flow Workspace →
-              </Link>
-            </div>
-            <RoadmapFlowchart nodes={activeFlowNodes} />
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-medium">My Flow ({flowSummaries.length}/6)</h2>
+            <Link href="/candidate/flows" className="text-[12px] text-[var(--accent)] hover:underline">
+              Manage flow
+            </Link>
           </div>
+          <ActiveFlowTracker flows={activeFlowItems} />
 
           {/* Show Prerequisite Roadmap ONLY when candidate started from the middle & needs revision */}
           {needsPrerequisiteRevision && (
@@ -380,72 +401,10 @@ export default async function CandidateHomePage() {
         </div>
       )}
 
-      {/* Resume Card */}
-      {resumeFlow && (
-        <div className="flex flex-col justify-between gap-4 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 sm:flex-row sm:items-center">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--accent)]">
-              Resume Current Flow
-            </p>
-            <h2 className="mt-1 text-[16px] font-semibold">
-              {resumeFlow.title}
-              {resumeFlow.nextStep ? ` → ${resumeFlow.nextStep.title}` : ""}
-            </h2>
-            <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-              {resumeFlow.doneCount}/{resumeFlow.totalCount} steps ·{" "}
-              {resumeFlow.mcqPassed ? "80% MCQ Gate Passed" : "80% MCQ Gate Pending"}
-            </p>
-          </div>
-          <Link
-            href={`/candidate/flows/${resumeFlow.flowId}`}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-fg)]"
-          >
-            Continue <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      )}
-
-      {/* Active Flows + Heatmap */}
+      {/* Weak-Domain Alert + Heatmap */}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-medium">My Flow ({flowSummaries.length}/6)</h2>
-            <Link href="/candidate/flows" className="text-[12px] text-[var(--accent)] hover:underline">
-              Manage flow
-            </Link>
-          </div>
-
-          {flowSummaries.length === 0 ? (
-            <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-[13px] text-[var(--text-muted)]">
-              No active flows yet.{" "}
-              <Link href="/candidate/browse" className="text-[var(--accent)] hover:underline">
-                Enroll in your first flow →
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {flowSummaries.map((f) => (
-                <Link
-                  key={f.flowId}
-                  href={`/candidate/flows/${f.flowId}`}
-                  className="block rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:border-[var(--border-strong)]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[14px] font-medium">{f.title}</span>
-                    <span className="font-mono text-[12px] text-[var(--text-muted)]">{f.pct}%</span>
-                  </div>
-                  <div className="mt-2.5 h-1.5 rounded-full bg-[var(--bg)]">
-                    <div
-                      className="h-1.5 rounded-full bg-[var(--accent)]"
-                      style={{ width: `${f.pct}%` }}
-                    />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-
-          {weakFlow && (
+          {weakFlow ? (
             <div className="flex items-start gap-2.5 rounded-[12px] border border-[#F0BF00]/30 bg-[#F0BF00]/10 p-4">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F0BF00]" />
               <div className="text-[12px]">
@@ -454,6 +413,18 @@ export default async function CandidateHomePage() {
                   <strong className="text-[var(--text)]">{weakFlow.title}</strong> is your lowest-progress active flow ({weakFlow.pct}%).
                 </p>
               </div>
+            </div>
+          ) : (
+            <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 text-[13px] text-[var(--text-muted)]">
+              All active flows are progressing smoothly. Check{" "}
+              <Link href="/candidate/jobs" className="text-[var(--accent)] hover:underline">
+                Jobs
+              </Link>{" "}
+              or{" "}
+              <Link href="/candidate/open-projects" className="text-[var(--accent)] hover:underline">
+                Open Projects
+              </Link>{" "}
+              to earn more credits.
             </div>
           )}
         </div>
