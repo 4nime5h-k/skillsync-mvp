@@ -305,7 +305,7 @@ export function ActiveFlowTracker({ flows }: { flows: ActiveFlowItem[] }) {
                     </div>
                   </div>
                   <Link
-                    href="/candidate/projects"
+                    href={`/candidate/projects?flow=${f.flowId}`}
                     className="text-[12px] font-medium text-[var(--text-muted)] underline hover:text-[var(--text)]"
                   >
                     View Submission

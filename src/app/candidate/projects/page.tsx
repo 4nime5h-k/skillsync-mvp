@@ -95,6 +95,12 @@ function ProjectsInner() {
   const selectedEnrollment = enrollments.find((e) => e.flow_id === flowId);
   const selectedFlow = selectedEnrollment?.flows;
   const unlockedForSubmit = Boolean(selectedEnrollment?.mcq_passed);
+  const existingForSelectedFlow = submissions.find((s) => s.flow_id === flowId) || null;
+  const showAlreadySubmittedCard =
+    Boolean(existingForSelectedFlow) &&
+    !editingId &&
+    (existingForSelectedFlow?.status === "in_review" ||
+      existingForSelectedFlow?.status === "approved");
 
   const linkPlaceholder =
     selectedFlow?.submission_link_type === "figma"
@@ -237,7 +243,76 @@ function ProjectsInner() {
           </select>
         </div>
 
-        {selectedFlow && !unlockedForSubmit && (
+        {selectedFlow && showAlreadySubmittedCard && existingForSelectedFlow && (
+          <div className="space-y-4 rounded-[10px] border border-[#F0BF00]/40 bg-[#F0BF00]/10 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[#F0BF00]">
+                  {existingForSelectedFlow.status === "approved"
+                    ? "Verified & Approved ✓"
+                    : "Project Submitted · Verification in Progress"}
+                </p>
+                <h3 className="mt-1 text-[16px] font-semibold text-[var(--text)]">
+                  {existingForSelectedFlow.status === "approved"
+                    ? `You earned the Verified Badge for ${selectedFlow.title}!`
+                    : `You have already submitted ${selectedFlow.title} — awaiting Expert Validator review.`}
+                </h3>
+                <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+                  {existingForSelectedFlow.status === "approved"
+                    ? "Your Verified Badge and Certificate are ready in Credentials, or you can start another flow."
+                    : "You can wait for Expert Validator feedback or start another flow while this submission is in progress."}
+                </p>
+              </div>
+              <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text)]">
+                {existingForSelectedFlow.match_score}% tag match
+              </span>
+            </div>
+
+            <div className="rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-3.5 text-[12px] space-y-1.5">
+              <p className="font-mono text-[10px] uppercase text-[var(--text-faint)]">
+                Submitted Link
+              </p>
+              <a
+                href={existingForSelectedFlow.submission_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 break-all font-mono text-[var(--accent)] hover:underline"
+              >
+                {existingForSelectedFlow.submission_url} <ExternalLink className="h-3 w-3 shrink-0" />
+              </a>
+              <p className="pt-1 text-[var(--text-secondary)]">
+                {existingForSelectedFlow.explanation}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/candidate/browse"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[12px] font-medium text-[var(--btn-primary-fg)]"
+              >
+                Start Another Flow →
+              </Link>
+              {existingForSelectedFlow.status === "approved" ? (
+                <Link
+                  href="/candidate/credentials"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[#27A644]/40 bg-[#27A644]/15 px-3.5 text-[12px] font-medium text-[#27A644]"
+                >
+                  View Certificate &amp; Badge
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => startEdit(existingForSelectedFlow)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 text-[12px] font-medium hover:bg-[var(--surface-hover)]"
+                >
+                  <Edit3 className="h-3.5 w-3.5" /> Edit Submission
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {selectedFlow && !unlockedForSubmit && !showAlreadySubmittedCard && (
           <div className="flex items-center justify-between gap-3 rounded-[8px] border border-[#F0BF00]/30 bg-[#F0BF00]/10 p-3 text-[12px] text-[#F0BF00]">
             <span className="inline-flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5" /> Pass the {selectedFlow.pass_threshold}% practical MCQ gate in this flow first.
@@ -248,7 +323,7 @@ function ProjectsInner() {
           </div>
         )}
 
-        {selectedFlow && unlockedForSubmit && (() => {
+        {selectedFlow && unlockedForSubmit && !showAlreadySubmittedCard && (() => {
           const brief = getDetailedProjectBrief(selectedFlow);
           return (
             <div className="rounded-[10px] border border-[#27A644]/35 bg-[#27A644]/5 p-5 space-y-3">
@@ -300,10 +375,12 @@ function ProjectsInner() {
           );
         })()}
 
-        <div>
-          <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
-            Submission Link ({selectedFlow?.submission_link_type?.toUpperCase() || "URL"})
-          </label>
+        {!showAlreadySubmittedCard && (
+          <>
+            <div>
+              <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                Submission Link ({selectedFlow?.submission_link_type?.toUpperCase() || "URL"})
+              </label>
           <input
             type="url"
             required
@@ -384,20 +461,22 @@ function ProjectsInner() {
           </div>
         )}
 
+            <button
+              type="submit"
+              disabled={!unlockedForSubmit || saving}
+              className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
+            >
+              {saving ? "Checking & Submitting..." : editingId ? "Resubmit for Validation" : "Submit for Validation"}
+            </button>
+          </>
+        )}
+
         {successMsg && (
           <div className="flex items-center gap-2 rounded-[8px] border border-[#27A644]/30 bg-[#27A644]/10 p-3 text-[12px] text-[#27A644]">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
-
-        <button
-          type="submit"
-          disabled={!unlockedForSubmit || saving}
-          className="inline-flex h-9 items-center rounded-[6px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)] disabled:opacity-50"
-        >
-          {saving ? "Checking & Submitting..." : editingId ? "Resubmit for Validation" : "Submit for Validation"}
-        </button>
       </form>
 
       {/* Submissions Card Grid */}
